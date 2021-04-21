@@ -1,0 +1,280 @@
+package main
+
+import (
+	"falcon-net/utils"
+	log "github.com/sirupsen/logrus"
+	"github.com/smallnest/quick"
+	"github.com/urfave/cli/v2"
+	"github.com/xtaci/kcp-go"
+	"math/rand"
+	"net"
+	"net/http"
+	"os"
+	"time"
+)
+
+type Config struct {
+	listen                        string
+	readDeadline                  time.Duration
+	sockbuf                       int
+	udp_sockbuf                   int
+	txqueuelen                    int
+	dscp                          int
+	sndwnd                        int
+	rcvwnd                        int
+	mtu                           int
+	nodelay, interval, resend, nc int
+	ackNodelay                    bool
+	dataShard                     int
+	parityShard                   int
+	fec                           bool
+}
+
+func main() {
+	rand.Seed(int64(time.Now().Nanosecond()))
+	log.SetLevel(log.DebugLevel)
+	// to catch all uncaught panic
+	defer utils.PrintPanicStack()
+	// open profiling
+	go http.ListenAndServe("0.0.0.0:6060", nil)
+	app := cli.App{
+		Name:    "falcon-net",
+		Usage:   "a gateway for games with multi communication channel",
+		Version: "0.0.1",
+		Flags: []cli.Flag{
+			&cli.StringFlag{
+				Name:  "listen",
+				Value: ":6789",
+				Usage: "listening address:port",
+			},
+			&cli.DurationFlag{
+				Name:  "read-deadline",
+				Value: 15 * time.Second,
+				Usage: "per connection read timeout",
+			},
+			&cli.IntFlag{
+				Name:  "txqueuelen",
+				Value: 128,
+				Usage: "per connection output message queue, packet will be dropped if exceeds",
+			},
+			&cli.IntFlag{
+				Name:  "sockbuf",
+				Value: 0,
+				Usage: "per connection tcp socket buffer, 0 means adjust by OS",
+			},
+			&cli.IntFlag{
+				Name:  "udp-sockbuf",
+				Value: 4194304,
+				Usage: "UDP listener socket buffer",
+			},
+			&cli.IntFlag{
+				Name:  "udp-sndwnd",
+				Value: 32,
+				Usage: "per connection UDP send window, package count.",
+			},
+			&cli.IntFlag{
+				Name:  "udp-rcvwnd",
+				Value: 32,
+				Usage: "per connection UDP recv window, package count.",
+			},
+			&cli.IntFlag{
+				Name:  "udp-mtu",
+				Value: 1280,
+				Usage: "MTU of UDP packets, without IP(20) + UDP(8)",
+			},
+			&cli.IntFlag{
+				Name:  "dscp",
+				Value: 46,
+				Usage: "set DSCP(6bit)",
+			},
+			//no delay min rto
+			//RTO翻倍vs不翻倍：
+			//TCP超时计算是RTOx2，这样连续丢三次包就变成RTOx8了，十分恐怖，而KCP启动快速模式后不x2，只是x1.5（实验证明1.5这个值相对比较好），提高了传输速度。
+			&cli.IntFlag{
+				Name:  "nodelay",
+				Value: 1,
+				Usage: "ikcp_nodelay() no delay send ACK. 0 means disable, 1 means enable",
+			},
+			&cli.IntFlag{
+				Name:  "interval",
+				Value: 20,
+				Usage: "ikcp_nodelay() kcp work frequency, update interval, unit is ms.",
+			},
+			//快速重传：
+			//发送端发送了1,2,3,4,5几个包，然后收到远端的ACK: 1, 3, 4, 5，当收到ACK3时，KCP知道2被跳过1次，收到ACK4时，知道2被跳过了2次，
+			//此时可以认为2号丢失，不用等超时，直接重传2号包，大大改善了丢包时的传输速度。
+			&cli.IntFlag{
+				Name:  "resend",
+				Value: 1,
+				Usage: "ikcp_nodelay() quick resend mode. 0 means close, 1 means cross one ack will resend",
+			},
+			//非退让流控：
+			//KCP正常模式同TCP一样使用公平退让法则，即发送窗口大小由：发送缓存大小、接收端剩余接收缓存大小、丢包退让及慢启动这四要素决定。
+			//但传送及时性要求很高的小数据时，可选择通过配置跳过后两步，仅用前两项来控制发送频率。以牺牲部分公平性及带宽利用率之代价
+			&cli.IntFlag{
+				Name:  "nc",
+				Value: 1,
+				Usage: "ikcp_nodelay() non congestion controlled",
+			},
+			&cli.IntFlag{
+				Name:  "rpm-limit",
+				Value: 200,
+				Usage: "per connection rpm limit",
+			},
+			//延迟ACK vs 非延迟ACK：
+			//TCP为了充分利用带宽，延迟发送ACK（NODELAY都没用），这样超时计算会算出较大 RTT时间，延长了丢包时的判断过程。KCP的ACK是否延迟发送可以调节。
+			&cli.BoolFlag{
+				Name:  "ack-nodelay",
+				Value: true,
+				Usage: "flush ack immediately when a packet is received",
+			},
+			//FEC
+			&cli.BoolFlag{
+				Name:  "fec",
+				Value: false,
+				Usage: "if open fec",
+			},
+			&cli.IntFlag{
+				Name:  "datashard,ds",
+				Value: 10,
+				Usage: "set reed-solomon erasure coding - datashard",
+			},
+			&cli.IntFlag{
+				Name:  "parityshard,ps",
+				Value: 3,
+				Usage: "set reed-solomon erasure coding - parityshard",
+			},
+		},
+		Action: func(c *cli.Context) error {
+			log.Println("listen:", c.String("listen"))
+			log.Println("read-deadline:", c.Duration("read-deadline"))
+			log.Println("txqueuelen:", c.Int("txqueuelen"))
+			log.Println("sockbuf:", c.Int("sockbuf"))
+			log.Println("udp-sockbuf:", c.Int("udp-sockbuf"))
+			log.Println("udp-sndwnd:", c.Int("udp-sndwnd"))
+			log.Println("udp-rcvwnd:", c.Int("udp-rcvwnd"))
+			log.Println("udp-mtu:", c.Int("udp-mtu"))
+			log.Println("dscp:", c.Int("dscp"))
+			log.Println("rpm-limit:", c.Int("rpm-limit"))
+			log.Println("ack-nodelay:", c.Bool("ack-nodelay"))
+			log.Println("kcp nodelay parameters:", c.Int("nodelay"), c.Int("interval"), c.Int("resend"), c.Int("nc"))
+			log.Println("fec", c.Bool("fec"))
+			log.Println("datashard", c.Int("datashard"))
+			log.Println("parityshard", c.Int("parityshard"))
+			//setup net param
+			config := &Config{
+				listen:       c.String("listen"),
+				readDeadline: c.Duration("read-deadline"),
+				sockbuf:      c.Int("sockbuf"),
+				udp_sockbuf:  c.Int("udp-sockbuf"),
+				txqueuelen:   c.Int("txqueuelen"),
+				dscp:         c.Int("dscp"),
+				sndwnd:       c.Int("udp-sndwnd"),
+				rcvwnd:       c.Int("udp-rcvwnd"),
+				mtu:          c.Int("udp-mtu"),
+				nodelay:      c.Int("nodelay"),
+				interval:     c.Int("interval"),
+				resend:       c.Int("resend"),
+				nc:           c.Int("nc"),
+				ackNodelay:   c.Bool("ack-nodelay"),
+				fec:          c.Bool("fec"),
+				dataShard:    c.Int("datashard"),
+				parityShard:  c.Int("parityshard"),
+			}
+			go sig_handler()
+			go tcpServer(config)
+			go kcpServer(config)
+			//go quicServer(config)
+			// wait forever
+			select {}
+		},
+	}
+	app.Run(os.Args)
+}
+
+func tcpServer(c *Config) {
+	// resolve address & start listening
+	tcpAddr, err := net.ResolveTCPAddr("tcp4", c.listen)
+	checkError(err)
+	listener, err := net.ListenTCP("tcp", tcpAddr)
+	checkError(err)
+	log.Info("TCP listening on:", listener.Addr())
+	for {
+		conn, err := listener.AcceptTCP()
+		if err != nil {
+			log.Warning("accept failed:", err)
+			continue
+		}
+		if c.sockbuf > 0 {
+			// set socket read buffer
+			conn.SetReadBuffer(c.sockbuf)
+			// set socket write buffer
+			conn.SetWriteBuffer(c.sockbuf)
+		}
+		go handleClient(conn, c)
+	}
+}
+
+func kcpServer(c *Config) {
+	var lis *kcp.Listener
+	if c.fec {
+		l, err := kcp.ListenWithOptions(c.listen, nil, c.dataShard, c.parityShard)
+		checkError(err)
+		lis = l
+	} else {
+		l, err := kcp.Listen(c.listen)
+		checkError(err)
+		lis = l.(*kcp.Listener)
+	}
+	log.Info("KCP listening on:", lis.Addr())
+	if err := lis.SetDSCP(c.dscp); err != nil {
+		log.Println("SetDSCP:", err)
+	}
+	if err := lis.SetReadBuffer(c.udp_sockbuf); err != nil {
+		log.Println("SetReadBuffer:", err)
+	}
+	if err := lis.SetWriteBuffer(c.udp_sockbuf); err != nil {
+		log.Println("SetWriteBuffer:", err)
+	}
+	// loop accepting
+	for {
+		conn, err := lis.AcceptKCP()
+		if err != nil {
+			log.Warning("accept failed:", err)
+			continue
+		}
+		// set kcp parameters
+		conn.SetWindowSize(c.sndwnd, c.rcvwnd)
+		conn.SetNoDelay(c.nodelay, c.interval, c.resend, c.nc)
+		conn.SetStreamMode(true)
+		conn.SetMtu(c.mtu)
+		conn.SetACKNoDelay(c.ackNodelay)
+		go handleClient(conn, c)
+	}
+}
+
+func quicServer(c *Config) {
+	l, err := quick.Listen("udp", c.listen, nil, nil)
+	checkError(err)
+	log.Info("QUIC listening on:", l.Addr())
+	for {
+		conn, err := l.Accept()
+		if err != nil {
+			log.Warning("accept failed:", err)
+			continue
+		}
+		go handleClient(conn, c)
+	}
+
+}
+
+func checkError(err error) {
+	if err != nil {
+		log.Fatal(err)
+		os.Exit(-1)
+	}
+}
+
+func handleClient(conn net.Conn, c *Config) {
+
+}
