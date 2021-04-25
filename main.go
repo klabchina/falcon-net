@@ -14,20 +14,24 @@ import (
 )
 
 type Config struct {
-	listen                        string
-	readDeadline                  time.Duration
-	sockbuf                       int
-	udp_sockbuf                   int
-	txqueuelen                    int
-	dscp                          int
-	sndwnd                        int
-	rcvwnd                        int
-	mtu                           int
-	nodelay, interval, resend, nc int
-	ackNodelay                    bool
-	dataShard                     int
-	parityShard                   int
-	fec                           bool
+	Listen       string        `json:"listen"`
+	ReadDeadline time.Duration `json:"read-deadline"`
+	SockBuf      int           `json:"sockbuf"`
+	KcpSockBuf   int           `json:"kcp-sockbuf"`
+	TxQueueLen   int           `json:"txqueuelen"`
+	Dscp         int           `json:"dscp"`
+	SndWnd       int           `json:"sndwnd"`
+	RcvWnd       int           `json:"recwnd"`
+	KcpMtu       int           `json:"kcp-mtu"`
+	NoDelay      int           `json:"nodelay"`
+	Interval     int           `json:"interval"`
+	Resend       int           `json:"resend"`
+	Nc           int           `json:"nc"`
+	RpmLimit     int           `json:"rpm-limit"`
+	AckNoDelay   bool          `json:"ack-nodelay"`
+	Fec          bool          `json:"fec"`
+	DataShard    int           `json:"datashard"`
+	ParityShard  int           `json:"parityshard"`
 }
 
 func main() {
@@ -63,22 +67,22 @@ func main() {
 				Usage: "per connection tcp socket buffer, 0 means adjust by OS",
 			},
 			&cli.IntFlag{
-				Name:  "udp-sockbuf",
+				Name:  "kcp-sockbuf",
 				Value: 4194304,
 				Usage: "UDP listener socket buffer",
 			},
 			&cli.IntFlag{
-				Name:  "udp-sndwnd",
+				Name:  "sndwnd",
 				Value: 32,
-				Usage: "per connection UDP send window, package count.",
+				Usage: "per connection KCP send window, package count.",
 			},
 			&cli.IntFlag{
-				Name:  "udp-rcvwnd",
+				Name:  "recwnd",
 				Value: 32,
-				Usage: "per connection UDP recv window, package count.",
+				Usage: "per connection KCP recv window, package count.",
 			},
 			&cli.IntFlag{
-				Name:  "udp-mtu",
+				Name:  "kcp-mtu",
 				Value: 1280,
 				Usage: "MTU of UDP packets, without IP(20) + UDP(8)",
 			},
@@ -144,42 +148,52 @@ func main() {
 				Value: 3,
 				Usage: "set reed-solomon erasure coding - parityshard",
 			},
+			&cli.StringFlag{
+				Name:  "c",
+				Value: "", // when the value is not empty, the config path must exists
+				Usage: "config from json file, which will override the command from shell",
+			},
 		},
 		Action: func(c *cli.Context) error {
 			log.Println("listen:", c.String("listen"))
 			log.Println("read-deadline:", c.Duration("read-deadline"))
-			log.Println("txqueuelen:", c.Int("txqueuelen"))
 			log.Println("sockbuf:", c.Int("sockbuf"))
-			log.Println("udp-sockbuf:", c.Int("udp-sockbuf"))
-			log.Println("udp-sndwnd:", c.Int("udp-sndwnd"))
-			log.Println("udp-rcvwnd:", c.Int("udp-rcvwnd"))
-			log.Println("udp-mtu:", c.Int("udp-mtu"))
+			log.Println("kcp-sockbuf:", c.Int("kcp-sockbuf"))
+			log.Println("txqueuelen:", c.Int("txqueuelen"))
 			log.Println("dscp:", c.Int("dscp"))
+			log.Println("kcp-sndwnd:", c.Int("sndwnd"))
+			log.Println("kcp-rcvwnd:", c.Int("recwnd"))
+			log.Println("kcp-mtu:", c.Int("kcp-mtu"))
 			log.Println("rpm-limit:", c.Int("rpm-limit"))
 			log.Println("ack-nodelay:", c.Bool("ack-nodelay"))
 			log.Println("kcp nodelay parameters:", c.Int("nodelay"), c.Int("interval"), c.Int("resend"), c.Int("nc"))
 			log.Println("fec", c.Bool("fec"))
 			log.Println("datashard", c.Int("datashard"))
 			log.Println("parityshard", c.Int("parityshard"))
+			if c.String("c") != "" {
+				//TODO only load config from json
+
+			}
 			//setup net param
 			config := &Config{
-				listen:       c.String("listen"),
-				readDeadline: c.Duration("read-deadline"),
-				sockbuf:      c.Int("sockbuf"),
-				udp_sockbuf:  c.Int("udp-sockbuf"),
-				txqueuelen:   c.Int("txqueuelen"),
-				dscp:         c.Int("dscp"),
-				sndwnd:       c.Int("udp-sndwnd"),
-				rcvwnd:       c.Int("udp-rcvwnd"),
-				mtu:          c.Int("udp-mtu"),
-				nodelay:      c.Int("nodelay"),
-				interval:     c.Int("interval"),
-				resend:       c.Int("resend"),
-				nc:           c.Int("nc"),
-				ackNodelay:   c.Bool("ack-nodelay"),
-				fec:          c.Bool("fec"),
-				dataShard:    c.Int("datashard"),
-				parityShard:  c.Int("parityshard"),
+				Listen:       c.String("listen"),
+				ReadDeadline: c.Duration("read-deadline"),
+				SockBuf:      c.Int("sockbuf"),
+				KcpSockBuf:   c.Int("kcp-sockbuf"),
+				TxQueueLen:   c.Int("txqueuelen"),
+				Dscp:         c.Int("dscp"),
+				SndWnd:       c.Int("sndwnd"),
+				RcvWnd:       c.Int("recwnd"),
+				KcpMtu:       c.Int("kcp-mtu"),
+				NoDelay:      c.Int("nodelay"),
+				Interval:     c.Int("interval"),
+				Resend:       c.Int("resend"),
+				Nc:           c.Int("nc"),
+				RpmLimit:     c.Int("rpm-limit"),
+				AckNoDelay:   c.Bool("ack-nodelay"),
+				Fec:          c.Bool("fec"),
+				DataShard:    c.Int("datashard"),
+				ParityShard:  c.Int("parityshard"),
 			}
 			go sig_handler()
 			go tcpServer(config)
@@ -194,7 +208,7 @@ func main() {
 
 func tcpServer(c *Config) {
 	// resolve address & start listening
-	tcpAddr, err := net.ResolveTCPAddr("tcp4", c.listen)
+	tcpAddr, err := net.ResolveTCPAddr("tcp4", c.Listen)
 	checkError(err)
 	listener, err := net.ListenTCP("tcp", tcpAddr)
 	checkError(err)
@@ -205,11 +219,11 @@ func tcpServer(c *Config) {
 			log.Warning("accept failed:", err)
 			continue
 		}
-		if c.sockbuf > 0 {
+		if c.SockBuf > 0 {
 			// set socket read buffer
-			conn.SetReadBuffer(c.sockbuf)
+			conn.SetReadBuffer(c.SockBuf)
 			// set socket write buffer
-			conn.SetWriteBuffer(c.sockbuf)
+			conn.SetWriteBuffer(c.SockBuf)
 		}
 		go handleClient(conn, c)
 	}
@@ -217,23 +231,23 @@ func tcpServer(c *Config) {
 
 func kcpServer(c *Config) {
 	var lis *kcp.Listener
-	if c.fec {
-		l, err := kcp.ListenWithOptions(c.listen, nil, c.dataShard, c.parityShard)
+	if c.Fec {
+		l, err := kcp.ListenWithOptions(c.Listen, nil, c.DataShard, c.ParityShard)
 		checkError(err)
 		lis = l
 	} else {
-		l, err := kcp.Listen(c.listen)
+		l, err := kcp.Listen(c.Listen)
 		checkError(err)
 		lis = l.(*kcp.Listener)
 	}
 	log.Info("KCP listening on:", lis.Addr())
-	if err := lis.SetDSCP(c.dscp); err != nil {
+	if err := lis.SetDSCP(c.Dscp); err != nil {
 		log.Println("SetDSCP:", err)
 	}
-	if err := lis.SetReadBuffer(c.udp_sockbuf); err != nil {
+	if err := lis.SetReadBuffer(c.KcpSockBuf); err != nil {
 		log.Println("SetReadBuffer:", err)
 	}
-	if err := lis.SetWriteBuffer(c.udp_sockbuf); err != nil {
+	if err := lis.SetWriteBuffer(c.KcpSockBuf); err != nil {
 		log.Println("SetWriteBuffer:", err)
 	}
 	// loop accepting
@@ -244,17 +258,17 @@ func kcpServer(c *Config) {
 			continue
 		}
 		// set kcp parameters
-		conn.SetWindowSize(c.sndwnd, c.rcvwnd)
-		conn.SetNoDelay(c.nodelay, c.interval, c.resend, c.nc)
+		conn.SetWindowSize(c.SndWnd, c.RcvWnd)
+		conn.SetNoDelay(c.NoDelay, c.Interval, c.Resend, c.Nc)
 		conn.SetStreamMode(true)
-		conn.SetMtu(c.mtu)
-		conn.SetACKNoDelay(c.ackNodelay)
+		conn.SetMtu(c.KcpMtu)
+		conn.SetACKNoDelay(c.AckNoDelay)
 		go handleClient(conn, c)
 	}
 }
 
 func quicServer(c *Config) {
-	l, err := quick.Listen("udp", c.listen, nil, nil)
+	l, err := quick.Listen("udp", c.Listen, nil, nil)
 	checkError(err)
 	log.Info("QUIC listening on:", l.Addr())
 	for {
