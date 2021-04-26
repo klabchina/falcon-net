@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package proto;
+
+//报文结构
+//2B|1B|2B|Data=> packSn|Seq|dataLen|Data
+
+enum ProtoSeq {
+    HEART_BEAT_C2S = 0;
+    HEART_BEAT_S2C = 1;
+    LOGIN_C2S = 3;
+    LOGIN_S2C = 4;
+    START_C2S = 5;
+    START_S2C = 6;
+
+}
+
+//心跳包，UDP每60秒就要ping一次服务器，为了防止出口地址改变
+//TCP可以适当延长ping的间隔
+message HeartBeatC2S {
+}
+
+message HeartBeatS2C {
+}
+
+//登录
+message LoginC2S {
+}
+message LoginS2C {
+}
+
+//准备
+message StartC2S {
+}
+
+message StartS2C {
+}
+
+//客户端主动请求补帧
+message SyncFrameC2S {
+    uint32 frameBegin = 1;
+    uint32 frameEnd = 2;
+}
+
+message SyncFrameS2C {
+
+}
+
+
+message BattleCmdC2S {
+    uint32 playerId = 1; //角色id
+    uint32 startFrame = 2; //操作起始帧
+    repeated uint32 cmdList = 3; //操作序列
+    uint32 receiveMaxFrame = 4; //玩家收到的最大的帧
+}
+
+message BattlePlayerCmdPack {
+    uint32 playerId = 1; //角色id
+    repeated uint32 cmdList = 2; //操作序列
+}
+
+message FrameCmd {
+    uint32 serverFrame = 1;
+    repeated BattlePlayerCmdPack cmdPacks = 3; //同一房间的各个玩家操作序列
+}
+
+//操作广播
+message LockStepS2C {
+    uint32 curServerFrame = 1; //当前服务器帧
+    uint32 startFrame = 2; //操作起始帧
+    repeated FrameCmd frameCmdList = 3;
+    uint32 packTimeDiff = 4; //(数据发出时间-收到时间)ms
+}
