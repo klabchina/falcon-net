@@ -1,6 +1,7 @@
 package main
 
 import (
+	raw_udp "falcon-net/raw-udp"
 	"falcon-net/utils"
 	log "github.com/sirupsen/logrus"
 	"github.com/smallnest/quick"
@@ -277,7 +278,19 @@ func kcpServer(c *Config) {
 }
 
 func rawUdpServer(c *Config) {
-
+	l, err := raw_udp.ListenWithOptions(c.RawUdpListen)
+	if err != nil {
+		checkError(err)
+	}
+	log.Info("RAW-UDP listening on:", l.Addr())
+	for {
+		conn, err := l.AcceptRawUDP()
+		if err != nil {
+			log.Warning("accept failed:", err)
+			continue
+		}
+		go handleClient(conn, c)
+	}
 }
 
 func quicServer(c *Config) {
