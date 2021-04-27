@@ -15,6 +15,7 @@ import (
 
 type Config struct {
 	Listen       string        `json:"listen"`
+	RawUdpListen string        `json:"raw-udp-listen"`
 	ReadDeadline time.Duration `json:"read-deadline"`
 	SockBuf      int           `json:"sockbuf"`
 	KcpSockBuf   int           `json:"kcp-sockbuf"`
@@ -50,6 +51,11 @@ func main() {
 				Name:  "listen",
 				Value: ":6789",
 				Usage: "listening address:port",
+			},
+			&cli.StringFlag{
+				Name:  "raw-udp-listen",
+				Value: ":6790",
+				Usage: "raw udp listening address:port",
 			},
 			&cli.DurationFlag{
 				Name:  "read-deadline",
@@ -156,6 +162,7 @@ func main() {
 		},
 		Action: func(c *cli.Context) error {
 			log.Println("listen:", c.String("listen"))
+			log.Println("raw-udp-listen:", c.String("raw-udp-listen"))
 			log.Println("read-deadline:", c.Duration("read-deadline"))
 			log.Println("sockbuf:", c.Int("sockbuf"))
 			log.Println("kcp-sockbuf:", c.Int("kcp-sockbuf"))
@@ -177,6 +184,7 @@ func main() {
 			//setup net param
 			config := &Config{
 				Listen:       c.String("listen"),
+				RawUdpListen: c.String("raw-udp-listen"),
 				ReadDeadline: c.Duration("read-deadline"),
 				SockBuf:      c.Int("sockbuf"),
 				KcpSockBuf:   c.Int("kcp-sockbuf"),
@@ -198,6 +206,7 @@ func main() {
 			go sig_handler()
 			go tcpServer(config)
 			go kcpServer(config)
+			go rawUdpServer(config)
 			//go quicServer(config)
 			// wait forever
 			select {}
@@ -267,6 +276,10 @@ func kcpServer(c *Config) {
 	}
 }
 
+func rawUdpServer(c *Config) {
+
+}
+
 func quicServer(c *Config) {
 	l, err := quick.Listen("udp", c.Listen, nil, nil)
 	checkError(err)
@@ -279,7 +292,6 @@ func quicServer(c *Config) {
 		}
 		go handleClient(conn, c)
 	}
-
 }
 
 func checkError(err error) {
