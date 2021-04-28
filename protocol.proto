@@ -1,81 +1,114 @@
-syntax = "proto3";
+syntax = "proto2";
 
 package proto;
+option go_package = "/proto";
 
 //报文结构
 //2B|1B|Data=> dataLen|Seq|Data
 
+//消息编号
 enum ProtoSeq {
-    SEG_BEGIN = 0;
-    CONNECT_C2S = 1;
-    CONNECT_S2C = 2;
-    HEART_BEAT_C2S = 3;
-    HEART_BEAT_S2C = 4;
-    LOGIN_C2S = 5;
-    LOGIN_S2C = 6;
-    JOIN_ROOM_C2S = 7;
-    JOIN_ROOM_S2C = 8;
-    READY_C2S = 9;
-    READY_S2C = 10;
-    LOCKSTEP_FRAME_S2C = 12;
-    INPUT_C2S = 11;
-    ROOM_CLOSE_S2C = 14;
-    SEQ_END = 255;
+    BEGIN = 0;
+    Connect_C2S = 1; //连接(客户端发来第一个消息)
+    Connect_S2C = 2;
+    Heartbeat_C2S = 3; //心跳(服务端返回Connect成功之后每隔1秒发送一个心跳包)
+    Heartbeat_S2C = 4;
+    JoinRoom_C2S = 5; //进入
+    JoinRoom_S2C = 6;
+    Progress_C2S = 7; //进度
+    Progress_S2C = 8;
+    Ready_C2S = 9; //准备
+    Ready_S2C = 10;
+    Start_S2C = 12; //开始
+    Input_C2S = 13; //输入
+    Frame_S2C = 14; //帧数据
+    Result_C2S = 15; //结果
+    CloseRoom_S2C = 18; //房间关闭
+    END = 255;
 }
 
-//心跳包，UDP每60秒就要ping一次服务器，为了防止出口地址改变
-//TCP可以适当延长ping的间隔
-message HeartBeatC2S {
+//错误码
+enum ErrorCode {
+    ERR_Ok = 0; //OK
+    ERR_NoPlayer = 1; //没有这个玩家
+    ERR_NoRoom = 2; //没有房间
+    ERR_RoomState = 3; //房间状态不正确
+    ERR_Token = 4; //Token验证失败
 }
 
-message HeartBeatS2C {
+//客户端发来的第一个消息
+message ConnectMsg_C2S {
+    optional uint64 playerId = 1; //唯一ID
+    optional uint64 battleId = 2; //战斗ID
+    optional string token = 10; //令牌
 }
 
-//登录
-message LoginC2S {
-}
-message LoginS2C {
-}
-
-//准备
-message StartC2S {
+//服务端返回连接结果
+message ConnectMsg_S2C {
+    optional ErrorCode errorCode = 1; //错误码
 }
 
-message StartS2C {
+//服务端返回进入房间消息
+message JoinRoomMsg_S2C {
+    optional int32 roomSeatId = 1; //自己的位置索引id(1~N)
+    repeated uint64 others = 2; //其他人的id
+    repeated int32 pros = 3; //其他人的进度
+    optional int32 randomSeed = 4; //随机种子
 }
 
-//客户端主动请求补帧
-message SyncFrameC2S {
-    uint32 frameBegin = 1;
-    uint32 frameEnd = 2;
+//服务端广播开始游戏消息
+message StartMsg_S2C {
+    optional int64 timeStamp = 1; //同步时间戳
 }
 
-message SyncFrameS2C {
-
+//读条进度
+message ProgressMsg_C2S {
+    optional int32 pro = 1; //进度值0~100
 }
 
-
-message BattleCmdC2S {
-    uint32 playerId = 1; //角色id
-    uint32 startFrame = 2; //操作起始帧
-    repeated uint32 cmdList = 3; //操作序列
-    uint32 receiveMaxFrame = 4; //玩家收到的最大的帧
+//读条进度
+message ProgressMsg_S2C {
+    optional uint64 playerId = 1; //id
+    optional int32 pro = 2; //进度值0~100
 }
 
-message BattlePlayerCmdPack {
-    uint32 playerId = 1; //角色id
+message InputCmdMsg_C2S {
+    optional uint32 playerId = 1; //角色id
+    repeated uint32 cmdList = 2; //操作序列
+    optional uint32 receiveMaxFrame = 3; //玩家收到的最大的帧
+}
+
+//帧存储操作输入
+message InputData {
+    optional uint64 playerId = 1; //id
     repeated uint32 cmdList = 2; //操作序列
 }
 
-message FrameCmd {
-    uint32 serverFrame = 1;
-    repeated BattlePlayerCmdPack cmdPacks = 3; //同一房间的各个玩家操作序列
+//帧数据
+message FrameData {
+    optional uint32 frameID = 1; //帧ID
+    repeated InputData input = 2; //操作输入
 }
 
-//操作广播
-message LockStepS2C {
-    uint32 curServerFrame = 1; //当前服务器帧
-    uint32 startFrame = 2; //操作起始帧
-    repeated FrameCmd frameCmdList = 3;
-    uint32 packTimeDiff = 4; //(数据发出时间-收到时间)ms
+//广播帧消息
+message FrameMsg_S2C {
+    repeated FrameData frames = 1; //帧数据
+    optional uint32 packTimeDiff = 2; //(数据发出时间-收到时间)ms
 }
+
+//结果消息
+message C2S_ResultMsg {
+    optional uint64 winnerID = 1; //胜利者ID
+}
+
+//补帧请求
+message SyncFrameMsg_C2S {
+    optional uint32 frameBegin = 1;
+    optional uint32 frameEnd = 2;
+}
+
+message SyncFrameMsg_S2C {
+    repeated FrameData frames = 1; //帧数据
+}
+
+

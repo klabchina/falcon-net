@@ -1,2 +1,2 @@
 #!/usr/bin/env bash
-protoc --go_out=./proto -I=. protocol.proto
+protoc --go_out=./ -I=. protocol.proto
