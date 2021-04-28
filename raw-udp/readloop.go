@@ -5,7 +5,22 @@ import (
 )
 
 func (s *RawUDPSession) defaultReadLoop() {
-
+	buf := make([]byte, mtuLimit)
+	var src string
+	for {
+		if n, addr, err := s.conn.ReadFrom(buf); err == nil {
+			// make sure the packet is from the same source
+			if src == "" { // set source address
+				src = addr.String()
+			} else if addr.String() != src {
+				continue
+			}
+			s.packetInput(buf[:n])
+		} else {
+			s.notifyReadError(errors.WithStack(err))
+			return
+		}
+	}
 }
 
 func (l *RawUDPListener) defaultMonitor() {
