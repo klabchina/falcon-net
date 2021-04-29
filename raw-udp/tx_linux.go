@@ -15,7 +15,6 @@ func (s *RawUDPSession) tx(txqueue []ipv4.Message) {
 		s.defaultTx(txqueue)
 		return
 	}
-
 	// x/net version
 	nbytes := 0
 	npkts := 0

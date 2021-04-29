@@ -322,5 +322,4 @@ func checkError(err error) {
 func handleClient(conn net.Conn, c *Config) {
 	defer utils.PrintPanicStack()
 	defer conn.Close()
-	// for reading the 2-Byte header
 }

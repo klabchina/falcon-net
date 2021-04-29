@@ -47,10 +47,8 @@ type (
 		rd       time.Time   // read deadline
 		wd       time.Time   // write deadline
 		// notifications
-		die          chan struct{} // notify current session has Closed
-		dieOnce      sync.Once
-		chReadEvent  chan struct{} // notify Read() can be called without blocking
-		chWriteEvent chan struct{} // notify Write() can be called without blocking
+		die     chan struct{} // notify current session has Closed
+		dieOnce sync.Once
 		// socket error handling
 		socketReadError      atomic.Value
 		socketWriteError     atomic.Value
@@ -114,15 +112,46 @@ func (s *RawUDPSession) Read(b []byte) (n int, err error) {
 
 // Write implements net.Conn
 func (s *RawUDPSession) Write(b []byte) (n int, err error) {
-	select {
-	case <-s.chSocketWriteError:
-		return 0, s.socketWriteError.Load().(error)
-	case <-s.die:
-		return 0, errors.WithStack(io.ErrClosedPipe)
-	default:
+	for {
+		//handle write time deadline
+		var timeout *time.Timer
+		var c <-chan time.Time
+		if !s.wd.IsZero() {
+			if time.Now().After(s.wd) {
+				return 0, errors.WithStack(errTimeout)
+			}
+			delay := s.wd.Sub(time.Now())
+			timeout = time.NewTimer(delay)
+			c = timeout.C
+		}
+		select {
+		case s.sendChan <- b:
+			if timeout != nil {
+				timeout.Stop()
+			}
+			return len(b), nil
+		case <-c:
+			return 0, errors.WithStack(errTimeout)
+		case <-s.chSocketWriteError:
+			return 0, s.socketWriteError.Load().(error)
+		case <-s.die:
+			return 0, errors.WithStack(io.ErrClosedPipe)
+		}
 	}
-	s.sendChan <- b
-	return len(b), nil
+}
+
+func (s *RawUDPSession) send() {
+	for {
+		select {
+		case data := <-s.sendChan:
+			msg := ipv4.Message{}
+			msg.Buffers = [][]byte{data}
+			msg.Addr = s.remote
+			s.tx([]ipv4.Message{msg})
+		case <-s.die:
+			return
+		}
+	}
 }
 
 func (s *RawUDPSession) Close() error {
@@ -132,10 +161,13 @@ func (s *RawUDPSession) Close() error {
 		once = true
 	})
 	if once {
-		s.mu.Lock()
-		//TODO clean
-		s.mu.Unlock()
-		return nil
+		// try best to send all queued messages
+		if s.l != nil {
+			s.l.closeSession(s.remote)
+			return nil
+		} else {
+			return s.conn.Close()
+		}
 	} else {
 		return errors.WithStack(io.ErrClosedPipe)
 	}
@@ -183,8 +215,6 @@ func newUDPSession(l *RawUDPListener, conn net.PacketConn, remote net.Addr) *Raw
 	sess.die = make(chan struct{})
 	sess.recvChan = make(chan []byte, 1<<16)
 	sess.sendChan = make(chan []byte, 1<<16)
-	sess.chReadEvent = make(chan struct{}, 1)
-	sess.chWriteEvent = make(chan struct{}, 1)
 	sess.chSocketReadError = make(chan struct{})
 	sess.chSocketWriteError = make(chan struct{})
 	sess.remote = remote
@@ -201,11 +231,9 @@ func newUDPSession(l *RawUDPListener, conn net.PacketConn, remote net.Addr) *Raw
 			}
 		}
 	}
+	//run send goroutine
+	go sess.send()
 	return sess
-}
-
-func (s *RawUDPSession) updater() {
-
 }
 
 func (l *RawUDPListener) AcceptRawUDP() (*RawUDPSession, error) {
@@ -249,7 +277,7 @@ func (l *RawUDPListener) packetInput(data []byte, addr net.Addr) {
 	if s == nil {
 		//new udp session, simulate tcp accept
 		if len(l.chAccepts) < cap(l.chAccepts) { // do not let the new sessions overwhelm accept queue
-			s := new(RawUDPSession)
+			s := newUDPSession(l, l.conn, addr)
 			s.packetInput(data)
 			l.sessionLock.Lock()
 			l.sessions[addr.String()] = s
@@ -261,12 +289,37 @@ func (l *RawUDPListener) packetInput(data []byte, addr net.Addr) {
 
 func (l *RawUDPListener) Addr() net.Addr { return l.conn.LocalAddr() }
 
+func (l *RawUDPListener) Close() error {
+	var once bool
+	l.dieOnce.Do(func() {
+		close(l.die)
+		once = true
+	})
+	if once {
+		return l.conn.Close()
+	} else {
+		return errors.WithStack(io.ErrClosedPipe)
+	}
+}
+
+// closeSession notify the listener that a session has closed
+func (l *RawUDPListener) closeSession(remote net.Addr) (ret bool) {
+	l.sessionLock.Lock()
+	defer l.sessionLock.Unlock()
+	if _, ok := l.sessions[remote.String()]; ok {
+		delete(l.sessions, remote.String())
+		return true
+	}
+	return false
+}
+
 func ServeConn(conn net.PacketConn) (*RawUDPListener, error) {
 	l := new(RawUDPListener)
 	l.conn = conn
 	l.sessions = make(map[string]*RawUDPSession)
 	l.chAccepts = make(chan *RawUDPSession, acceptBacklog)
 	l.die = make(chan struct{})
+	l.chSocketReadError = make(chan struct{})
 	go l.monitor()
 	return l, nil
 }
