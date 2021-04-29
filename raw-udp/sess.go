@@ -3,6 +3,7 @@ package raw_udp
 import (
 	"github.com/pkg/errors"
 	"golang.org/x/net/ipv4"
+	"golang.org/x/net/ipv6"
 	"io"
 	"net"
 	"sync"
@@ -11,8 +12,11 @@ import (
 )
 
 const (
-	mtuLimit      = 1500 // maximum packet size
-	acceptBacklog = 128  // accept backlog
+	mtuLimit       = 1500 // maximum packet size
+	acceptBacklog  = 128  // accept backlog
+	maxMsgHead     = 4
+	generalPackage = 576 - 60 - 8
+	maxPackage     = 0x7fff
 )
 
 var (
@@ -35,8 +39,13 @@ type (
 	}
 
 	RawUDPSession struct {
-		conn   net.PacketConn // the underlying packet connection
-		remote net.Addr       // remote peer address
+		conn     net.PacketConn // the underlying packet connection
+		remote   net.Addr       // remote peer address
+		l        *RawUDPListener
+		recvChan chan []byte //packet receive channel
+		sendChan chan []byte //packet send channel
+		rd       time.Time   // read deadline
+		wd       time.Time   // write deadline
 		// notifications
 		die          chan struct{} // notify current session has Closed
 		dieOnce      sync.Once
@@ -57,6 +66,8 @@ type (
 	}
 )
 
+func (s *RawUDPSession) Connected() bool { return s.remote == nil } //initiative
+
 func (s *RawUDPSession) notifyReadError(err error) {
 	s.socketReadErrorOnce.Do(func() {
 		s.socketReadError.Store(err)
@@ -71,35 +82,63 @@ func (s *RawUDPSession) notifyWriteError(err error) {
 	})
 }
 
-func (s *RawUDPSession) dataInput(data []byte) {
-	s.mu.Lock()
-	s.mu.Unlock()
-}
-
-func (s *RawUDPSession) notifyReadEvent() {
-	select {
-	case s.chReadEvent <- struct{}{}:
-	default:
-	}
-}
-
-func (s *RawUDPSession) notifyWriteEvent() {
-	select {
-	case s.chWriteEvent <- struct{}{}:
-	default:
-	}
-}
-
+// Read implements net.Conn
 func (s *RawUDPSession) Read(b []byte) (n int, err error) {
-	return 0, nil
+	for {
+		var timeout *time.Timer
+		var c <-chan time.Time
+		if !s.rd.IsZero() {
+			if time.Now().After(s.rd) {
+				return 0, errors.WithStack(errTimeout)
+			}
+			delay := s.rd.Sub(time.Now())
+			timeout = time.NewTimer(delay)
+			c = timeout.C
+		}
+		select {
+		case data := <-s.recvChan:
+			copy(b, data)
+			if timeout != nil {
+				timeout.Stop()
+			}
+			return len(data), nil
+		case <-c:
+			return 0, errors.WithStack(errTimeout)
+		case <-s.chSocketReadError:
+			return 0, s.socketReadError.Load().(error)
+		case <-s.die:
+			return 0, errors.WithStack(io.ErrClosedPipe)
+		}
+	}
 }
 
+// Write implements net.Conn
 func (s *RawUDPSession) Write(b []byte) (n int, err error) {
-	return 0, nil
+	select {
+	case <-s.chSocketWriteError:
+		return 0, s.socketWriteError.Load().(error)
+	case <-s.die:
+		return 0, errors.WithStack(io.ErrClosedPipe)
+	default:
+	}
+	s.sendChan <- b
+	return len(b), nil
 }
 
 func (s *RawUDPSession) Close() error {
-	return nil
+	var once bool
+	s.dieOnce.Do(func() {
+		close(s.die)
+		once = true
+	})
+	if once {
+		s.mu.Lock()
+		//TODO clean
+		s.mu.Unlock()
+		return nil
+	} else {
+		return errors.WithStack(io.ErrClosedPipe)
+	}
 }
 
 func (s *RawUDPSession) LocalAddr() net.Addr {
@@ -111,26 +150,62 @@ func (s *RawUDPSession) RemoteAddr() net.Addr { return s.remote }
 
 // SetDeadline sets the deadline associated with the listener. A zero time value disables the deadline.
 func (s *RawUDPSession) SetDeadline(t time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rd = t
+	s.wd = t
 	return nil
 }
 
 // SetReadDeadline implements the Conn SetReadDeadline method.
 func (s *RawUDPSession) SetReadDeadline(t time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.rd = t
 	return nil
 }
 
 // SetWriteDeadline implements the Conn SetWriteDeadline method.
 func (s *RawUDPSession) SetWriteDeadline(t time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.wd = t
 	return nil
 }
 
 // packet input stage
 func (s *RawUDPSession) packetInput(data []byte) {
-	s.dataInput(data)
+	s.recvChan <- data
 }
 
 func newUDPSession(l *RawUDPListener, conn net.PacketConn, remote net.Addr) *RawUDPSession {
-	return nil
+	sess := new(RawUDPSession)
+	sess.die = make(chan struct{})
+	sess.recvChan = make(chan []byte, 1<<16)
+	sess.sendChan = make(chan []byte, 1<<16)
+	sess.chReadEvent = make(chan struct{}, 1)
+	sess.chWriteEvent = make(chan struct{}, 1)
+	sess.chSocketReadError = make(chan struct{})
+	sess.chSocketWriteError = make(chan struct{})
+	sess.remote = remote
+	sess.conn = conn
+	sess.l = l
+	// cast to write batch conn
+	if _, ok := conn.(*net.UDPConn); ok {
+		addr, err := net.ResolveUDPAddr("udp", conn.LocalAddr().String())
+		if err == nil {
+			if addr.IP.To4() != nil {
+				sess.xconn = ipv4.NewPacketConn(conn)
+			} else {
+				sess.xconn = ipv6.NewPacketConn(conn)
+			}
+		}
+	}
+	return sess
+}
+
+func (s *RawUDPSession) updater() {
+
 }
 
 func (l *RawUDPListener) AcceptRawUDP() (*RawUDPSession, error) {
@@ -169,13 +244,13 @@ func (l *RawUDPListener) packetInput(data []byte, addr net.Addr) {
 	l.sessionLock.Unlock()
 	if ok {
 		//udp session is exist
-		s.dataInput(data)
+		s.packetInput(data)
 	}
 	if s == nil {
 		//new udp session, simulate tcp accept
 		if len(l.chAccepts) < cap(l.chAccepts) { // do not let the new sessions overwhelm accept queue
 			s := new(RawUDPSession)
-			s.dataInput(data)
+			s.packetInput(data)
 			l.sessionLock.Lock()
 			l.sessions[addr.String()] = s
 			l.sessionLock.Unlock()
