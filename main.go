@@ -1,12 +1,14 @@
 package main
 
 import (
+	"encoding/binary"
 	raw_udp "falcon-net/raw-udp"
 	"falcon-net/utils"
 	log "github.com/sirupsen/logrus"
 	"github.com/smallnest/quick"
 	"github.com/urfave/cli/v2"
 	"github.com/xtaci/kcp-go"
+	"io"
 	"math/rand"
 	"net"
 	"net/http"
@@ -317,9 +319,42 @@ func checkError(err error) {
 // PIPELINE #1: handleClient
 // the goroutine is used for reading incoming PACKETS
 // each packet is defined as :
-// | 2B size |     DATA       |
+// | 2B size | 1B msgID |     DATA       |
 //
 func handleClient(conn net.Conn, c *Config) {
 	defer utils.PrintPanicStack()
 	defer conn.Close()
+	_, isRawUDP := conn.(*raw_udp.RawUDPSession)
+	if isRawUDP {
+		//raw udp，不做任何可靠性处理，由上层应用处理消息丢失
+
+	} else {
+		//kcp or tcp
+		// for reading the 2-Byte header
+		header := make([]byte, 2)
+		// the input channel for agent()
+		in := make(chan []byte)
+		defer func() {
+			close(in) // session will close
+		}()
+		for {
+			// read 2B header
+			n, err := io.ReadFull(conn, header)
+			if err != nil {
+				log.Warningf("read header failed, ip:%v reason:%v size:%v", conn.RemoteAddr(), err, n)
+				return
+			}
+			size := binary.BigEndian.Uint16(header)
+			// alloc a byte slice of the size defined in the header for reading data
+			payload := make([]byte, size)
+			n, err = io.ReadFull(conn, payload)
+			if err != nil {
+				log.Warningf("read payload failed, ip:%v reason:%v size:%v", conn.RemoteAddr(), err, n)
+				return
+			}
+			select {
+			case in <- payload:
+			}
+		}
+	}
 }

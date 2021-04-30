@@ -12,16 +12,14 @@ import (
 )
 
 const (
-	mtuLimit       = 1500 // maximum packet size
-	acceptBacklog  = 128  // accept backlog
-	maxMsgHead     = 4
-	generalPackage = 576 - 60 - 8
-	maxPackage     = 0x7fff
+	packetMaxSize = 1<<16 - 8 - 20 // maximum packet size
+	acceptBacklog = 128            // accept backlog
 )
 
 var (
 	errInvalidOperation = errors.New("raw udp invalid operation")
 	errTimeout          = errors.New("raw udp timeout")
+	exceedPackageLimit  = errors.New("raw udp timeout")
 )
 
 type (
@@ -56,11 +54,9 @@ type (
 		chSocketWriteError   chan struct{}
 		socketReadErrorOnce  sync.Once
 		socketWriteErrorOnce sync.Once
-		// packets waiting to be sent on wire
-		txqueue         []ipv4.Message
-		xconn           batchConn // for x/net
-		xconnWriteError error
-		mu              sync.Mutex
+		xconn                batchConn // for x/net
+		xconnWriteError      error
+		mu                   sync.Mutex
 	}
 )
 
@@ -94,11 +90,18 @@ func (s *RawUDPSession) Read(b []byte) (n int, err error) {
 			c = timeout.C
 		}
 		select {
-		case data := <-s.recvChan:
-			copy(b, data)
+		case data, ok := <-s.recvChan:
 			if timeout != nil {
 				timeout.Stop()
 			}
+			if !ok {
+				return 0, errors.WithStack(io.EOF)
+			}
+			if len(b) < len(data) {
+				//buffer not enough
+				return 0, errors.WithStack(io.ErrShortBuffer)
+			}
+			copy(b, data)
 			return len(data), nil
 		case <-c:
 			return 0, errors.WithStack(errTimeout)
@@ -113,6 +116,9 @@ func (s *RawUDPSession) Read(b []byte) (n int, err error) {
 // Write implements net.Conn
 func (s *RawUDPSession) Write(b []byte) (n int, err error) {
 	for {
+		if len(b) > packetMaxSize {
+			return 0, errors.WithStack(exceedPackageLimit)
+		}
 		//handle write time deadline
 		var timeout *time.Timer
 		var c <-chan time.Time
@@ -213,8 +219,8 @@ func (s *RawUDPSession) packetInput(data []byte) {
 func newUDPSession(l *RawUDPListener, conn net.PacketConn, remote net.Addr) *RawUDPSession {
 	sess := new(RawUDPSession)
 	sess.die = make(chan struct{})
-	sess.recvChan = make(chan []byte, 1<<16)
-	sess.sendChan = make(chan []byte, 1<<16)
+	sess.recvChan = make(chan []byte, 1<<8)
+	sess.sendChan = make(chan []byte, 1<<8)
 	sess.chSocketReadError = make(chan struct{})
 	sess.chSocketWriteError = make(chan struct{})
 	sess.remote = remote
