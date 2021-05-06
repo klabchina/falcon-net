@@ -5,7 +5,7 @@ import (
 )
 
 func (s *RawUDPSession) defaultReadLoop() {
-	buf := make([]byte, packetMaxSize)
+	buf := make([]byte, mtuLimit)
 	var src string
 	for {
 		if n, addr, err := s.conn.ReadFrom(buf); err == nil {
@@ -24,7 +24,7 @@ func (s *RawUDPSession) defaultReadLoop() {
 }
 
 func (l *RawUDPListener) defaultMonitor() {
-	buf := make([]byte, packetMaxSize)
+	buf := make([]byte, mtuLimit)
 	for {
 		if n, from, err := l.conn.ReadFrom(buf); err == nil {
 			l.packetInput(buf[:n], from)

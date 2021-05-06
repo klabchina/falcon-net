@@ -14,6 +14,7 @@ import (
 const (
 	packetMaxSize = 1<<16 - 8 - 20 // maximum packet size
 	acceptBacklog = 128            // accept backlog
+	mtuLimit      = 1500
 )
 
 var (

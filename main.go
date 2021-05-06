@@ -16,6 +16,10 @@ import (
 	"time"
 )
 
+const (
+	readBuffer = 1500
+)
+
 type Config struct {
 	Listen       string        `json:"listen"`
 	RawUdpListen string        `json:"raw-udp-listen"`
@@ -326,10 +330,22 @@ func handleClient(conn net.Conn, c *Config) {
 	defer conn.Close()
 	_, isRawUDP := conn.(*raw_udp.RawUDPSession)
 	if isRawUDP {
-		//raw udp，不做任何可靠性处理，由上层应用处理消息丢失
-
+		for {
+			// raw udp，不做任何可靠性处理，由上层应用处理消息丢失
+			packet := make([]byte, readBuffer)
+			n, err := conn.Read(packet)
+			if err != nil {
+				log.Warningf("read udp packet failed, ip:%v reason:%v size:%v", conn.RemoteAddr(), err, n)
+				return
+			}
+			payload := packet[2:n]
+			select {
+			default:
+				println(payload)
+			}
+		}
 	} else {
-		//kcp or tcp
+		// kcp or tcp
 		// for reading the 2-Byte header
 		header := make([]byte, 2)
 		// the input channel for agent()
