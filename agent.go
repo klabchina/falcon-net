@@ -56,6 +56,7 @@ func (a *playerAgent) run() {
 func (a *playerAgent) handleReq(req *req) error {
 	message, err := msg.MsgCoder.Decode(req.payload)
 	if err != nil {
+		log.Errorf("decode request message failed")
 		return err
 	}
 	handler := getHandler(message.MsgId)
@@ -63,7 +64,7 @@ func (a *playerAgent) handleReq(req *req) error {
 		log.Errorf("msg id:%d has not corresponding handler", message.MsgId)
 		return fmt.Errorf("msg id:%d has not corresponding handler", message.MsgId)
 	}
-	return handler(message.MsgId, message.PbMsg)
+	return handler(message.MsgId, message.PbMsg, req, a)
 }
 
 func (a *playerAgent) writeMsg(msgId uint8, pbMsg proto.Message, channel NetChannel) error {
