@@ -1,16 +1,103 @@
 package msg
 
-import "github.com/golang/protobuf/proto"
+import (
+	proto2 "falcon-net/proto"
+	"fmt"
+	"github.com/golang/protobuf/proto"
+	"github.com/pkg/errors"
+	"reflect"
+)
 
 type Message struct {
 	MsgId uint8
 	PbMsg proto.Message
 }
 
-func Encode(msg proto.Message) []byte {
+type MessageCoder interface {
+	Encode(msgId uint8, msg proto.Message) ([]byte, error)
+	Decode(packet []byte) (*Message, error)
+}
+
+type StdMessageCoder struct {
+	_decodingMap map[uint8]reflect.Type
+	_encodingMap map[reflect.Type]uint8
+}
+
+var MsgCoder MessageCoder
+
+func InitMessageCoder() {
+	coder := &StdMessageCoder{_decodingMap: make(map[uint8]reflect.Type), _encodingMap: make(map[reflect.Type]uint8)}
+	// connect msg
+	coder.registerDecoding((uint8)(proto2.ProtoSeq_Connect_C2S), (*proto2.ConnectMsg_C2S)(nil))
+	coder.registerEncoding((*proto2.ConnectMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_Connect_S2C))
+	// join room
+	coder.registerEncoding((*proto2.JoinRoomMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_JoinRoom_S2C))
+	// start game
+	coder.registerEncoding((*proto2.StartMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_Start_S2C))
+	// input command
+	coder.registerDecoding((uint8)(proto2.ProtoSeq_Input_C2S), (*proto2.InputCmdMsg_C2S)(nil))
+	// frame lockstep
+	coder.registerEncoding((*proto2.FrameMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_Frame_S2C))
+	// process
+	coder.registerDecoding((uint8)(proto2.ProtoSeq_Progress_C2S), (*proto2.ProgressMsg_C2S)(nil))
+	coder.registerEncoding((*proto2.ProgressMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_Progress_S2C))
+	// sync frame data
+	coder.registerDecoding((uint8)(proto2.ProtoSeq_SyncFrame_C2S), (*proto2.SyncFrameMsg_C2S)(nil))
+	coder.registerEncoding((*proto2.SyncFrameMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_SyncFrame_S2C))
+	MsgCoder = coder
+}
+
+func (c *StdMessageCoder) registerDecoding(msgId uint8, prototypeMsg interface{}) error {
+	msgType := reflect.TypeOf(prototypeMsg)
+	if msgType == nil || msgType.Kind() != reflect.Ptr {
+		return errors.New("registerDecoding protocol message pointer required")
+	}
+	c._decodingMap[msgId] = msgType
 	return nil
 }
 
-func Decode(packet []byte) *Message {
+func (c *StdMessageCoder) registerEncoding(prototypeMsg interface{}, msgId uint8) error {
+	msgType := reflect.TypeOf(prototypeMsg)
+	if msgType == nil || msgType.Kind() != reflect.Ptr {
+		return errors.New("registerEncoding protocol message pointer required")
+	}
+	c._encodingMap[msgType] = msgId
 	return nil
+}
+
+func (c *StdMessageCoder) Encode(msgId uint8, msg proto.Message) ([]byte, error) {
+	if msg != nil {
+		msgType := reflect.TypeOf(msg)
+		msgIdTmp, ok := c._encodingMap[msgType]
+		if !ok {
+			return nil, fmt.Errorf("the msg type has no corresponding msg id, msg type:%v", msgType)
+		}
+		msgBody, err := proto.Marshal(msg)
+		if err != nil {
+			return nil, err
+		}
+		payload := make([]byte, len(msgBody)+1)
+		payload[0] = msgIdTmp
+		payload = append(payload, msgBody...)
+		return payload, nil
+	}
+	if msgId != 0 {
+		payload := []byte{msgId}
+		return payload, nil
+	}
+	return nil, errors.New("both msg id and msg are nil")
+}
+
+func (c *StdMessageCoder) Decode(packet []byte) (*Message, error) {
+	if len(packet) == 1 {
+		return &Message{MsgId: packet[0], PbMsg: nil}, nil
+	}
+	msgId := packet[0]
+	msgType, ok := c._decodingMap[msgId]
+	if !ok {
+		return nil, fmt.Errorf("the req payload contains msg body, but decoding map has no corresponding msg type, msg id:%d", msgId)
+	}
+	msg := reflect.New(msgType.Elem()).Interface().(proto.Message)
+	proto.Unmarshal(packet[1:], msg)
+	return &Message{MsgId: msgId, PbMsg: msg}, nil
 }

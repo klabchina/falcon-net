@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"falcon-net/msg"
 	rawudp "falcon-net/raw-udp"
 	"falcon-net/utils"
 	"github.com/pkg/errors"
@@ -216,7 +217,9 @@ func main() {
 				DataShard:    c.Int("datashard"),
 				ParityShard:  c.Int("parityshard"),
 			}
-			go sig_handler()
+			initAgentMan()
+			msg.InitMessageCoder()
+			go sigHandler()
 			go tcpServer(config)
 			go kcpServer(config)
 			go rawUdpServer(config)
@@ -340,7 +343,6 @@ type req struct {
 // the goroutine is used for reading incoming PACKETS
 // each packet is defined as :
 // | 2B size | 1B msgID |     DATA       |
-//
 func handleClient(conn net.Conn, c *Config) {
 	defer utils.PrintPanicStack()
 	defer func(conn net.Conn) {
@@ -368,7 +370,7 @@ func handleClient(conn net.Conn, c *Config) {
 				return
 			}
 			payload := packet[2:n]
-			agent := getAgentByRemote(conn.RemoteAddr().String())
+			agent := agentMan.getAgentByRemote(conn.RemoteAddr().String())
 			if agent == nil {
 				agent = anonymousAgent
 			}
@@ -397,7 +399,7 @@ func handleClient(conn net.Conn, c *Config) {
 				log.Warningf("read payload failed, ip:%v reason:%v size:%v", conn.RemoteAddr(), err, n)
 				return
 			}
-			agent := getAgentByRemote(conn.RemoteAddr().String())
+			agent := agentMan.getAgentByRemote(conn.RemoteAddr().String())
 			if agent == nil {
 				agent = anonymousAgent
 			}

@@ -19,7 +19,7 @@ const (
 )
 
 type agentManage struct {
-	agents map[string]*playerAgent
+	agents map[uint64]*playerAgent
 	conns  map[string]uint64
 	lock   sync.Mutex
 }
@@ -54,7 +54,10 @@ func (a *playerAgent) run() {
 }
 
 func (a *playerAgent) handleReq(req *req) error {
-	message := msg.Decode(req.payload)
+	message, err := msg.MsgCoder.Decode(req.payload)
+	if err != nil {
+		return err
+	}
 	handler := getHandler(message.MsgId)
 	if handler == nil {
 		log.Errorf("msg id:%d has not corresponding handler", message.MsgId)
@@ -63,7 +66,7 @@ func (a *playerAgent) handleReq(req *req) error {
 	return handler(message.MsgId, message.PbMsg)
 }
 
-func (a *playerAgent) writeMsg(pbMsg proto.Message, channel NetChannel) error {
+func (a *playerAgent) writeMsg(msgId uint8, pbMsg proto.Message, channel NetChannel) error {
 	conn := a.tcpConn
 	switch channel {
 	case TCPChannel:
@@ -75,25 +78,43 @@ func (a *playerAgent) writeMsg(pbMsg proto.Message, channel NetChannel) error {
 	default:
 		conn = a.tcpConn
 	}
-	_, err := conn.Write(msg.Encode(pbMsg))
+	payload, err := msg.MsgCoder.Encode(msgId, pbMsg)
+	if err != nil {
+		return err
+	}
+	_, err = conn.Write(payload)
 	return err
 }
 
-func (a *playerAgent) writeMsgByReqConn(pbMsg proto.Message, conn net.Conn) error {
-	_, err := conn.Write(msg.Encode(pbMsg))
+func (a *playerAgent) writeMsgByReqConn(msgId uint8, pbMsg proto.Message, conn net.Conn) error {
+	payload, err := msg.MsgCoder.Encode(msgId, pbMsg)
+	if err != nil {
+		return err
+	}
+	_, err = conn.Write(payload)
 	return err
 }
 
 func initAgentMan() {
-	agentMan = new(agentManage)
-	agentMan.agents = make(map[string]*playerAgent)
-	agentMan.conns = make(map[string]uint64)
+	agentMan = &agentManage{
+		agents: make(map[uint64]*playerAgent),
+		conns:  make(map[string]uint64),
+	}
 }
 
-func getAgentByRemote(remoteAddr string) *playerAgent {
-	return nil
+func (am *agentManage) getAgentByRemote(remoteAddr string) *playerAgent {
+	am.lock.Lock()
+	defer am.lock.Unlock()
+	playerId := am.conns[remoteAddr]
+	if playerId == 0 {
+		return nil
+	} else {
+		return am.agents[playerId]
+	}
 }
 
-func getAgentByPlayer(playerId uint64) *playerAgent {
-	return nil
+func (am *agentManage) getAgentByPlayer(playerId uint64) *playerAgent {
+	am.lock.Lock()
+	defer am.lock.Unlock()
+	return am.agents[playerId]
 }

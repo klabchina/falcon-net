@@ -16,7 +16,7 @@ var (
 )
 
 // handle unix signals
-func sig_handler() {
+func sigHandler() {
 	defer utils.PrintPanicStack()
 	ch := make(chan os.Signal, 1)
 	signal.Notify(ch, syscall.SIGTERM)

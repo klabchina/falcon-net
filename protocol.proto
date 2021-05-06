@@ -24,6 +24,8 @@ enum ProtoSeq {
     Frame_S2C = 14; //帧数据
     Result_C2S = 15; //结果
     CloseRoom_S2C = 18; //房间关闭
+    SyncFrame_C2S = 19;
+    SyncFrame_S2C = 20;
     END = 255;
 }
 
