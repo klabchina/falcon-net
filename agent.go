@@ -1,7 +1,10 @@
 package main
 
 import (
+	"falcon-net/msg"
+	"fmt"
 	"github.com/golang/protobuf/proto"
+	log "github.com/sirupsen/logrus"
 	"net"
 	"sync"
 )
@@ -24,26 +27,43 @@ type agentManage struct {
 var agentMan *agentManage
 
 type playerAgent struct {
-	playerId uint64
-	die      chan struct{}
-	in       chan []byte
-	tcpConn  net.Conn
-	kcpConn  net.Conn
-	udpConn  net.Conn
+	playerId  uint64
+	die       chan struct{}
+	in        chan *req
+	tcpConn   net.Conn
+	kcpConn   net.Conn
+	udpConn   net.Conn
+	anonymous bool
 }
 
 func (a *playerAgent) run() {
 	for {
 		select {
-		case msgPayload, ok := <-a.in:
-			print(msgPayload, ok)
+		case req, ok := <-a.in:
+			if !ok {
+				return
+			}
+			err := a.handleReq(req)
+			if err != nil {
+				return
+			}
 		case <-a.die:
 			return
 		}
 	}
 }
 
-func (a *playerAgent) writeMsg(msg proto.Message, channel NetChannel) error {
+func (a *playerAgent) handleReq(req *req) error {
+	message := msg.Decode(req.payload)
+	handler := getHandler(message.MsgId)
+	if handler == nil {
+		log.Errorf("msg id:%d has not corresponding handler", message.MsgId)
+		return fmt.Errorf("msg id:%d has not corresponding handler", message.MsgId)
+	}
+	return handler(message.MsgId, message.PbMsg)
+}
+
+func (a *playerAgent) writeMsg(pbMsg proto.Message, channel NetChannel) error {
 	conn := a.tcpConn
 	switch channel {
 	case TCPChannel:
@@ -55,9 +75,13 @@ func (a *playerAgent) writeMsg(msg proto.Message, channel NetChannel) error {
 	default:
 		conn = a.tcpConn
 	}
-	//TODO need fix
-	conn.Write([]byte{0})
-	return nil
+	_, err := conn.Write(msg.Encode(pbMsg))
+	return err
+}
+
+func (a *playerAgent) writeMsgByReqConn(pbMsg proto.Message, conn net.Conn) error {
+	_, err := conn.Write(msg.Encode(pbMsg))
+	return err
 }
 
 func initAgentMan() {

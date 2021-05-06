@@ -5,7 +5,7 @@ import (
 	"sync"
 )
 
-type handlerFunc func(uint8, proto.Message)
+type handlerFunc func(uint8, proto.Message) error
 
 var handlerMap map[uint8]handlerFunc
 var lock sync.Mutex

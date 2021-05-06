@@ -2,14 +2,12 @@ package msg
 
 import "github.com/golang/protobuf/proto"
 
-
-
 type Message struct {
-	msgId uint8
-	pbMsg proto.Message
+	MsgId uint8
+	PbMsg proto.Message
 }
 
-func (m *Message) Encode() []byte {
+func Encode(msg proto.Message) []byte {
 	return nil
 }
 

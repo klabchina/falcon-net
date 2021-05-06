@@ -2,8 +2,9 @@ package main
 
 import (
 	"encoding/binary"
-	raw_udp "falcon-net/raw-udp"
+	rawudp "falcon-net/raw-udp"
 	"falcon-net/utils"
+	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 	"github.com/smallnest/quick"
 	"github.com/urfave/cli/v2"
@@ -48,7 +49,12 @@ func main() {
 	// to catch all uncaught panic
 	defer utils.PrintPanicStack()
 	// open profiling
-	go http.ListenAndServe("0.0.0.0:6060", nil)
+	go func() {
+		err := http.ListenAndServe("0.0.0.0:6060", nil)
+		if err != nil {
+			log.Warningf("open golang profiling failed, reason:%v", errors.WithStack(err))
+		}
+	}()
 	app := cli.App{
 		Name:    "falcon-net",
 		Usage:   "a gateway for games with multi communication channel",
@@ -219,7 +225,11 @@ func main() {
 			select {}
 		},
 	}
-	app.Run(os.Args)
+	err := app.Run(os.Args)
+	if err != nil {
+		log.Fatal(err)
+		return
+	}
 }
 
 func tcpServer(c *Config) {
@@ -284,7 +294,7 @@ func kcpServer(c *Config) {
 }
 
 func rawUdpServer(c *Config) {
-	l, err := raw_udp.ListenWithOptions(c.RawUdpListen)
+	l, err := rawudp.ListenWithOptions(c.RawUdpListen)
 	if err != nil {
 		checkError(err)
 	}
@@ -320,6 +330,12 @@ func checkError(err error) {
 	}
 }
 
+type req struct {
+	payload []byte
+	conn    net.Conn
+	c       *Config
+}
+
 // PIPELINE #1: handleClient
 // the goroutine is used for reading incoming PACKETS
 // each packet is defined as :
@@ -327,9 +343,22 @@ func checkError(err error) {
 //
 func handleClient(conn net.Conn, c *Config) {
 	defer utils.PrintPanicStack()
-	defer conn.Close()
-	_, isRawUDP := conn.(*raw_udp.RawUDPSession)
+	defer func(conn net.Conn) {
+		err := conn.Close()
+		if err != nil {
+			log.Warningf("close conn failed, reason:%v", errors.WithStack(err))
+		}
+	}(conn)
+	die := make(chan struct{})
+	// anonymous agent
+	anonymousAgent := &playerAgent{}
+	anonymousAgent.die = die
+	anonymousAgent.in = make(chan *req)
+	anonymousAgent.anonymous = true
+	go anonymousAgent.run()
+	_, isRawUDP := conn.(*rawudp.RawUDPSession)
 	if isRawUDP {
+		// is raw udp session
 		for {
 			// raw udp，不做任何可靠性处理，由上层应用处理消息丢失
 			packet := make([]byte, readBuffer)
@@ -339,20 +368,20 @@ func handleClient(conn net.Conn, c *Config) {
 				return
 			}
 			payload := packet[2:n]
+			agent := getAgentByRemote(conn.RemoteAddr().String())
+			if agent == nil {
+				agent = anonymousAgent
+			}
 			select {
-			default:
-				println(payload)
+			case agent.in <- &req{payload: payload, conn: conn, c: c}:
+			case <-die:
+				return
 			}
 		}
 	} else {
-		// kcp or tcp
+		//read from kcp tcp like streaming
 		// for reading the 2-Byte header
 		header := make([]byte, 2)
-		// the input channel for agent()
-		in := make(chan []byte)
-		defer func() {
-			close(in) // session will close
-		}()
 		for {
 			// read 2B header
 			n, err := io.ReadFull(conn, header)
@@ -368,8 +397,14 @@ func handleClient(conn net.Conn, c *Config) {
 				log.Warningf("read payload failed, ip:%v reason:%v size:%v", conn.RemoteAddr(), err, n)
 				return
 			}
+			agent := getAgentByRemote(conn.RemoteAddr().String())
+			if agent == nil {
+				agent = anonymousAgent
+			}
 			select {
-			case in <- payload:
+			case agent.in <- &req{payload: payload, conn: conn, c: c}:
+			case <-die:
+				return
 			}
 		}
 	}
