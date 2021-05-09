@@ -29,6 +29,7 @@ var agentMan *agentManage
 type playerAgent struct {
 	playerId  uint64
 	die       chan struct{}
+	dieOnce   sync.Once
 	in        chan *req
 	tcpConn   net.Conn
 	kcpConn   net.Conn

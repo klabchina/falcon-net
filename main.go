@@ -357,6 +357,7 @@ func handleClient(conn net.Conn, c *Config) {
 	anonymousAgent.die = die
 	anonymousAgent.in = make(chan *req)
 	anonymousAgent.anonymous = true
+	// run agent logic
 	go anonymousAgent.run()
 	_, isRawUDP := conn.(*rawudp.RawUDPSession)
 	if isRawUDP {

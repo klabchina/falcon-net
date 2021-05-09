@@ -12,7 +12,7 @@ import (
 var (
 	wg sync.WaitGroup
 	// server close signal
-	die = make(chan struct{})
+	serverDie = make(chan struct{})
 )
 
 // handle unix signals
@@ -25,7 +25,7 @@ func sigHandler() {
 		msg := <-ch
 		switch msg {
 		case syscall.SIGTERM: // 关闭agent
-			close(die)
+			close(serverDie)
 			log.Info("sigterm received")
 			log.Info("waiting for agents close, please wait...")
 			wg.Wait()
