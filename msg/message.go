@@ -1,6 +1,7 @@
 package msg
 
 import (
+	"encoding/binary"
 	proto2 "falcon-net/proto"
 	"fmt"
 	"github.com/golang/protobuf/proto"
@@ -76,9 +77,13 @@ func (c *StdMessageCoder) Encode(msgId uint8, msg proto.Message) ([]byte, error)
 		if err != nil {
 			return nil, err
 		}
-		payload := make([]byte, len(msgBody)+1)
-		payload[0] = msgIdTmp
-		payload = append(payload, msgBody...)
+		payload := make([]byte, len(msgBody)+3)
+		//write length
+		binary.BigEndian.PutUint16(payload, uint16(len(msgBody)+1))
+		//write msg id
+		payload[2] = msgIdTmp
+		//write body
+		copy(payload[3:], msgBody)
 		return payload, nil
 	}
 	if msgId != 0 {

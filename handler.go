@@ -1,6 +1,7 @@
 package main
 
 import (
+	proto2 "falcon-net/proto"
 	"github.com/golang/protobuf/proto"
 	"sync"
 )
@@ -8,7 +9,7 @@ import (
 type handlerFunc func(uint8, proto.Message, *req, *playerAgent) error
 
 var handlerMap map[uint8]handlerFunc
-var lock sync.Mutex
+var lock sync.RWMutex
 
 func registerHandler(msgId uint8, handler handlerFunc) {
 	lock.Lock()
@@ -26,7 +27,19 @@ func unRegisterHandler(msgId uint8) {
 }
 
 func getHandler(msgId uint8) handlerFunc {
-	lock.Lock()
-	defer lock.Unlock()
+	lock.RLock()
+	defer lock.RUnlock()
 	return handlerMap[msgId]
+}
+
+func connectHandler(msgId uint8, msg proto.Message, req *req, agent *playerAgent) error {
+	agent.writeMsgByReqConn(
+		uint8(proto2.ProtoSeq_Connect_S2C),
+		&proto2.ConnectMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok.Enum()},
+		req.conn)
+	return nil
+}
+
+func initHandlers() {
+	registerHandler(uint8(proto2.ProtoSeq_Connect_C2S), connectHandler)
 }

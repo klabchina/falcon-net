@@ -120,3 +120,10 @@ func (am *agentManage) getAgentByPlayer(playerId uint64) *playerAgent {
 	defer am.lock.Unlock()
 	return am.agents[playerId]
 }
+
+func (am *agentManage) setAgent(remoteAddr string, playerId uint64, agent *playerAgent) {
+	am.lock.Lock()
+	defer am.lock.Unlock()
+	am.conns[remoteAddr] = playerId
+	am.agents[playerId] = agent
+}

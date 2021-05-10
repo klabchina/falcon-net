@@ -7,7 +7,6 @@ import (
 	"falcon-net/utils"
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
-	"github.com/smallnest/quick"
 	"github.com/urfave/cli/v2"
 	"github.com/xtaci/kcp-go"
 	"io"
@@ -219,11 +218,11 @@ func main() {
 			}
 			initAgentMan()
 			msg.InitMessageCoder()
+			initHandlers()
 			go sigHandler()
 			go tcpServer(config)
 			go kcpServer(config)
 			go rawUdpServer(config)
-			//go quicServer(config)
 			// wait forever
 			select {}
 		},
@@ -304,20 +303,6 @@ func rawUdpServer(c *Config) {
 	log.Info("RAW-UDP listening on:", l.Addr())
 	for {
 		conn, err := l.AcceptRawUDP()
-		if err != nil {
-			log.Warning("accept failed:", err)
-			continue
-		}
-		go handleClient(conn, c)
-	}
-}
-
-func quicServer(c *Config) {
-	l, err := quick.Listen("udp", c.Listen, nil, nil)
-	checkError(err)
-	log.Info("QUIC listening on:", l.Addr())
-	for {
-		conn, err := l.Accept()
 		if err != nil {
 			log.Warning("accept failed:", err)
 			continue
