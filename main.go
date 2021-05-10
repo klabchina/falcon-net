@@ -330,13 +330,10 @@ type req struct {
 // | 2B size | 1B msgID |     DATA       |
 func handleClient(conn net.Conn, c *Config) {
 	defer utils.PrintPanicStack()
-	defer func(conn net.Conn) {
-		err := conn.Close()
-		if err != nil {
-			log.Warningf("close conn failed, reason:%v", errors.WithStack(err))
-		}
-	}(conn)
 	die := make(chan struct{})
+	defer func() {
+		close(die)
+	}()
 	// anonymous agent
 	anonymousAgent := &playerAgent{}
 	anonymousAgent.die = die
@@ -362,8 +359,6 @@ func handleClient(conn net.Conn, c *Config) {
 			}
 			select {
 			case agent.in <- &req{payload: payload, conn: conn, c: c}:
-			case <-die:
-				return
 			}
 		}
 	} else {
@@ -371,7 +366,7 @@ func handleClient(conn net.Conn, c *Config) {
 		// for reading the 2-Byte header
 		header := make([]byte, 2)
 		for {
-			// read 2B header
+			// read 2B header read payload failed
 			n, err := io.ReadFull(conn, header)
 			if err != nil {
 				log.Warningf("read header failed, ip:%v reason:%v size:%v", conn.RemoteAddr(), err, n)
@@ -391,8 +386,6 @@ func handleClient(conn net.Conn, c *Config) {
 			}
 			select {
 			case agent.in <- &req{payload: payload, conn: conn, c: c}:
-			case <-die:
-				return
 			}
 		}
 	}

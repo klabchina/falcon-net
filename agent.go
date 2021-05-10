@@ -4,6 +4,7 @@ import (
 	"falcon-net/msg"
 	"fmt"
 	"github.com/golang/protobuf/proto"
+	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 	"net"
 	"sync"
@@ -38,6 +39,9 @@ type playerAgent struct {
 }
 
 func (a *playerAgent) run() {
+	defer func() {
+		a.close()
+	}()
 	for {
 		select {
 		case req, ok := <-a.in:
@@ -95,6 +99,27 @@ func (a *playerAgent) writeMsgByReqConn(msgId uint8, pbMsg proto.Message, conn n
 	}
 	_, err = conn.Write(payload)
 	return err
+}
+
+func (a *playerAgent) close() error {
+	var once bool
+	a.dieOnce.Do(func() {
+		once = true
+	})
+	if once {
+		if a.tcpConn != nil {
+			a.tcpConn.Close()
+		}
+		if a.kcpConn != nil {
+			a.kcpConn.Close()
+		}
+		if a.udpConn != nil {
+			a.udpConn.Close()
+		}
+		return nil
+	} else {
+		return errors.New("agent has already closed")
+	}
 }
 
 func initAgentMan() {
