@@ -10,7 +10,7 @@ import (
 
 func TestDecode(t *testing.T) {
 	InitMessageCoder()
-	msg := &proto2.ConnectMsg_C2S{BattleId: proto.Uint64(100), PlayerId: proto.Uint64(200), Token: proto.String("token")}
+	msg := &proto2.ConnectMsg_C2S{BattleId: 100, PlayerId: 200, Token: "token"}
 	c, err := proto.Marshal(msg)
 	assert.Nil(t, err)
 	payload := make([]byte, len(c)+1)
@@ -25,7 +25,7 @@ func TestDecode(t *testing.T) {
 
 func TestEncode(t *testing.T) {
 	InitMessageCoder()
-	msg := &proto2.ConnectMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok.Enum()}
+	msg := &proto2.ConnectMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok}
 	c, err := proto.Marshal(msg)
 	assert.Nil(t, err)
 	payload, err := MsgCoder.Encode(uint8(proto2.ProtoSeq_Connect_S2C), msg)
