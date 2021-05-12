@@ -59,6 +59,14 @@ type (
 		xconnWriteError      error
 		mu                   sync.Mutex
 	}
+
+	setReadBuffer interface {
+		SetReadBuffer(bytes int) error
+	}
+
+	setWriteBuffer interface {
+		SetWriteBuffer(bytes int) error
+	}
 )
 
 func (s *RawUDPSession) Connected() bool { return s.remote == nil } //initiative
@@ -217,6 +225,30 @@ func (s *RawUDPSession) packetInput(data []byte) {
 	s.recvChan <- data
 }
 
+// SetReadBuffer sets the socket read buffer, no effect if it's accepted from Listener
+func (s *RawUDPSession) SetReadBuffer(bytes int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.l == nil {
+		if nc, ok := s.conn.(setReadBuffer); ok {
+			return nc.SetReadBuffer(bytes)
+		}
+	}
+	return errInvalidOperation
+}
+
+// SetWriteBuffer sets the socket write buffer, no effect if it's accepted from Listener
+func (s *RawUDPSession) SetWriteBuffer(bytes int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.l == nil {
+		if nc, ok := s.conn.(setWriteBuffer); ok {
+			return nc.SetWriteBuffer(bytes)
+		}
+	}
+	return errInvalidOperation
+}
+
 func newUDPSession(l *RawUDPListener, conn net.PacketConn, remote net.Addr) *RawUDPSession {
 	sess := new(RawUDPSession)
 	sess.die = make(chan struct{})
@@ -320,6 +352,22 @@ func (l *RawUDPListener) closeSession(remote net.Addr) (ret bool) {
 	return false
 }
 
+// SetReadBuffer sets the socket read buffer for the Listener
+func (l *RawUDPListener) SetReadBuffer(bytes int) error {
+	if nc, ok := l.conn.(setReadBuffer); ok {
+		return nc.SetReadBuffer(bytes)
+	}
+	return errInvalidOperation
+}
+
+// SetWriteBuffer sets the socket write buffer for the Listener
+func (l *RawUDPListener) SetWriteBuffer(bytes int) error {
+	if nc, ok := l.conn.(setWriteBuffer); ok {
+		return nc.SetWriteBuffer(bytes)
+	}
+	return errInvalidOperation
+}
+
 func ServeConn(conn net.PacketConn) (*RawUDPListener, error) {
 	l := new(RawUDPListener)
 	l.conn = conn
@@ -341,4 +389,39 @@ func ListenWithOptions(laddr string) (*RawUDPListener, error) {
 		return nil, errors.WithStack(err)
 	}
 	return ServeConn(conn)
+}
+
+// DialWithOptions connects to the remote address "raddr" on the network "udp" with packet encryption
+//
+// 'block' is the block encryption algorithm to encrypt packets.
+//
+// 'dataShards', 'parityShards' specifiy how many parity packets will be generated following the data packets.
+//
+// Check https://github.com/klauspost/reedsolomon for details
+func Dial(raddr string) (*RawUDPSession, error) {
+	// network type detection
+	udpaddr, err := net.ResolveUDPAddr("udp", raddr)
+	if err != nil {
+		return nil, errors.WithStack(err)
+	}
+	network := "udp4"
+	if udpaddr.IP.To4() == nil {
+		network = "udp"
+	}
+
+	conn, err := net.ListenUDP(network, nil)
+	if err != nil {
+		return nil, errors.WithStack(err)
+	}
+
+	return NewConn(raddr, conn)
+}
+
+// NewConn establishes a session and talks KCP protocol over a packet connection.
+func NewConn(raddr string, conn net.PacketConn) (*RawUDPSession, error) {
+	udpaddr, err := net.ResolveUDPAddr("udp", raddr)
+	if err != nil {
+		return nil, errors.WithStack(err)
+	}
+	return newUDPSession(nil, conn, udpaddr), nil
 }
