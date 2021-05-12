@@ -35,7 +35,7 @@ func getHandler(msgId uint8) handlerFunc {
 func connectHandler(msgId uint8, msg proto.Message, req *req, agent *playerAgent) error {
 	agent.writeMsgByReqConn(
 		uint8(proto2.ProtoSeq_Connect_S2C),
-		&proto2.ConnectMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok.Enum()},
+		&proto2.ConnectMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok},
 		req.conn)
 	return nil
 }

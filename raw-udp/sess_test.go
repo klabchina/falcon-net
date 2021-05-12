@@ -1,10 +1,12 @@
 package raw_udp
 
 import (
+	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestAcceptRawUDP(t *testing.T) {
@@ -37,5 +39,29 @@ func TestAcceptRawUDP(t *testing.T) {
 	assert.Nil(t, s.l)
 	assert.Equal(t, "127.0.0.1:31506", s.RemoteAddr().String())
 	s.Write([]byte("hello world"))
+	wg.Wait()
+}
+
+func TestReadDeadline(t *testing.T) {
+	l, err := ListenWithOptions(":31507")
+	assert.Nil(t, err)
+	wg := sync.WaitGroup{}
+	wg.Add(1)
+	go func() {
+		conn, err := l.AcceptRawUDP()
+		assert.Nil(t, err)
+		for {
+			conn.SetReadDeadline(time.Now().Add(time.Second * 2))
+			packet := make([]byte, 1024)
+			n, err := conn.Read(packet)
+			if err != nil {
+				assert.Equal(t, 0, n)
+				assert.Equal(t, errors.WithStack(errTimeout).Error(), err.Error())
+				wg.Done()
+			}
+		}
+	}()
+	s, err := Dial("127.0.0.1:31507")
+	s.Write([]byte(""))
 	wg.Wait()
 }

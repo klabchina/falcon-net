@@ -113,16 +113,6 @@ func (x ProtoSeq) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Do not use.
-func (x *ProtoSeq) UnmarshalJSON(b []byte) error {
-	num, err := protoimpl.X.UnmarshalJSONEnum(x.Descriptor(), b)
-	if err != nil {
-		return err
-	}
-	*x = ProtoSeq(num)
-	return nil
-}
-
 // Deprecated: Use ProtoSeq.Descriptor instead.
 func (ProtoSeq) EnumDescriptor() ([]byte, []int) {
 	return file_protocol_proto_rawDescGZIP(), []int{0}
@@ -179,16 +169,6 @@ func (x ErrorCode) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
-// Deprecated: Do not use.
-func (x *ErrorCode) UnmarshalJSON(b []byte) error {
-	num, err := protoimpl.X.UnmarshalJSONEnum(x.Descriptor(), b)
-	if err != nil {
-		return err
-	}
-	*x = ErrorCode(num)
-	return nil
-}
-
 // Deprecated: Use ErrorCode.Descriptor instead.
 func (ErrorCode) EnumDescriptor() ([]byte, []int) {
 	return file_protocol_proto_rawDescGZIP(), []int{1}
@@ -200,9 +180,9 @@ type ConnectMsg_C2S struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	PlayerId *uint64 `protobuf:"varint,1,opt,name=playerId" json:"playerId,omitempty"` //唯一ID
-	BattleId *uint64 `protobuf:"varint,2,opt,name=battleId" json:"battleId,omitempty"` //战斗ID
-	Token    *string `protobuf:"bytes,10,opt,name=token" json:"token,omitempty"`       //令牌
+	PlayerId uint64 `protobuf:"varint,1,opt,name=playerId,proto3" json:"playerId,omitempty"` //唯一ID
+	BattleId uint64 `protobuf:"varint,2,opt,name=battleId,proto3" json:"battleId,omitempty"` //战斗ID
+	Token    string `protobuf:"bytes,10,opt,name=token,proto3" json:"token,omitempty"`       //令牌
 }
 
 func (x *ConnectMsg_C2S) Reset() {
@@ -238,22 +218,22 @@ func (*ConnectMsg_C2S) Descriptor() ([]byte, []int) {
 }
 
 func (x *ConnectMsg_C2S) GetPlayerId() uint64 {
-	if x != nil && x.PlayerId != nil {
-		return *x.PlayerId
+	if x != nil {
+		return x.PlayerId
 	}
 	return 0
 }
 
 func (x *ConnectMsg_C2S) GetBattleId() uint64 {
-	if x != nil && x.BattleId != nil {
-		return *x.BattleId
+	if x != nil {
+		return x.BattleId
 	}
 	return 0
 }
 
 func (x *ConnectMsg_C2S) GetToken() string {
-	if x != nil && x.Token != nil {
-		return *x.Token
+	if x != nil {
+		return x.Token
 	}
 	return ""
 }
@@ -264,7 +244,7 @@ type ConnectMsg_S2C struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	ErrorCode *ErrorCode `protobuf:"varint,1,opt,name=errorCode,enum=proto.ErrorCode" json:"errorCode,omitempty"` //错误码
+	ErrorCode ErrorCode `protobuf:"varint,1,opt,name=errorCode,proto3,enum=proto.ErrorCode" json:"errorCode,omitempty"` //错误码
 }
 
 func (x *ConnectMsg_S2C) Reset() {
@@ -300,8 +280,8 @@ func (*ConnectMsg_S2C) Descriptor() ([]byte, []int) {
 }
 
 func (x *ConnectMsg_S2C) GetErrorCode() ErrorCode {
-	if x != nil && x.ErrorCode != nil {
-		return *x.ErrorCode
+	if x != nil {
+		return x.ErrorCode
 	}
 	return ErrorCode_ERR_Ok
 }
@@ -312,10 +292,10 @@ type JoinRoomMsg_S2C struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	RoomSeatId *int32   `protobuf:"varint,1,opt,name=roomSeatId" json:"roomSeatId,omitempty"` //自己的位置索引id(1~N)
-	Others     []uint64 `protobuf:"varint,2,rep,name=others" json:"others,omitempty"`         //其他人的id
-	Pros       []int32  `protobuf:"varint,3,rep,name=pros" json:"pros,omitempty"`             //其他人的进度
-	RandomSeed *int32   `protobuf:"varint,4,opt,name=randomSeed" json:"randomSeed,omitempty"` //随机种子
+	RoomSeatId int32    `protobuf:"varint,1,opt,name=roomSeatId,proto3" json:"roomSeatId,omitempty"` //自己的位置索引id(1~N)
+	Others     []uint64 `protobuf:"varint,2,rep,packed,name=others,proto3" json:"others,omitempty"`  //其他人的id
+	Pros       []int32  `protobuf:"varint,3,rep,packed,name=pros,proto3" json:"pros,omitempty"`      //其他人的进度
+	RandomSeed int32    `protobuf:"varint,4,opt,name=randomSeed,proto3" json:"randomSeed,omitempty"` //随机种子
 }
 
 func (x *JoinRoomMsg_S2C) Reset() {
@@ -351,8 +331,8 @@ func (*JoinRoomMsg_S2C) Descriptor() ([]byte, []int) {
 }
 
 func (x *JoinRoomMsg_S2C) GetRoomSeatId() int32 {
-	if x != nil && x.RoomSeatId != nil {
-		return *x.RoomSeatId
+	if x != nil {
+		return x.RoomSeatId
 	}
 	return 0
 }
@@ -372,8 +352,8 @@ func (x *JoinRoomMsg_S2C) GetPros() []int32 {
 }
 
 func (x *JoinRoomMsg_S2C) GetRandomSeed() int32 {
-	if x != nil && x.RandomSeed != nil {
-		return *x.RandomSeed
+	if x != nil {
+		return x.RandomSeed
 	}
 	return 0
 }
@@ -384,7 +364,7 @@ type StartMsg_S2C struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	TimeStamp *int64 `protobuf:"varint,1,opt,name=timeStamp" json:"timeStamp,omitempty"` //同步时间戳
+	TimeStamp int64 `protobuf:"varint,1,opt,name=timeStamp,proto3" json:"timeStamp,omitempty"` //同步时间戳
 }
 
 func (x *StartMsg_S2C) Reset() {
@@ -420,8 +400,8 @@ func (*StartMsg_S2C) Descriptor() ([]byte, []int) {
 }
 
 func (x *StartMsg_S2C) GetTimeStamp() int64 {
-	if x != nil && x.TimeStamp != nil {
-		return *x.TimeStamp
+	if x != nil {
+		return x.TimeStamp
 	}
 	return 0
 }
@@ -432,7 +412,7 @@ type ProgressMsg_C2S struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	Pro *int32 `protobuf:"varint,1,opt,name=pro" json:"pro,omitempty"` //进度值0~100
+	Pro int32 `protobuf:"varint,1,opt,name=pro,proto3" json:"pro,omitempty"` //进度值0~100
 }
 
 func (x *ProgressMsg_C2S) Reset() {
@@ -468,8 +448,8 @@ func (*ProgressMsg_C2S) Descriptor() ([]byte, []int) {
 }
 
 func (x *ProgressMsg_C2S) GetPro() int32 {
-	if x != nil && x.Pro != nil {
-		return *x.Pro
+	if x != nil {
+		return x.Pro
 	}
 	return 0
 }
@@ -480,8 +460,8 @@ type ProgressMsg_S2C struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	PlayerId *uint64 `protobuf:"varint,1,opt,name=playerId" json:"playerId,omitempty"` //id
-	Pro      *int32  `protobuf:"varint,2,opt,name=pro" json:"pro,omitempty"`           //进度值0~100
+	PlayerId uint64 `protobuf:"varint,1,opt,name=playerId,proto3" json:"playerId,omitempty"` //id
+	Pro      int32  `protobuf:"varint,2,opt,name=pro,proto3" json:"pro,omitempty"`           //进度值0~100
 }
 
 func (x *ProgressMsg_S2C) Reset() {
@@ -517,15 +497,15 @@ func (*ProgressMsg_S2C) Descriptor() ([]byte, []int) {
 }
 
 func (x *ProgressMsg_S2C) GetPlayerId() uint64 {
-	if x != nil && x.PlayerId != nil {
-		return *x.PlayerId
+	if x != nil {
+		return x.PlayerId
 	}
 	return 0
 }
 
 func (x *ProgressMsg_S2C) GetPro() int32 {
-	if x != nil && x.Pro != nil {
-		return *x.Pro
+	if x != nil {
+		return x.Pro
 	}
 	return 0
 }
@@ -535,9 +515,9 @@ type InputCmdMsg_C2S struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	PlayerId        *uint32  `protobuf:"varint,1,opt,name=playerId" json:"playerId,omitempty"`               //角色id
-	CmdList         []uint32 `protobuf:"varint,2,rep,name=cmdList" json:"cmdList,omitempty"`                 //操作序列
-	ReceiveMaxFrame *uint32  `protobuf:"varint,3,opt,name=receiveMaxFrame" json:"receiveMaxFrame,omitempty"` //玩家收到的最大的帧
+	PlayerId        uint32   `protobuf:"varint,1,opt,name=playerId,proto3" json:"playerId,omitempty"`               //角色id
+	CmdList         []uint32 `protobuf:"varint,2,rep,packed,name=cmdList,proto3" json:"cmdList,omitempty"`          //操作序列
+	ReceiveMaxFrame uint32   `protobuf:"varint,3,opt,name=receiveMaxFrame,proto3" json:"receiveMaxFrame,omitempty"` //玩家收到的最大的帧
 }
 
 func (x *InputCmdMsg_C2S) Reset() {
@@ -573,8 +553,8 @@ func (*InputCmdMsg_C2S) Descriptor() ([]byte, []int) {
 }
 
 func (x *InputCmdMsg_C2S) GetPlayerId() uint32 {
-	if x != nil && x.PlayerId != nil {
-		return *x.PlayerId
+	if x != nil {
+		return x.PlayerId
 	}
 	return 0
 }
@@ -587,8 +567,8 @@ func (x *InputCmdMsg_C2S) GetCmdList() []uint32 {
 }
 
 func (x *InputCmdMsg_C2S) GetReceiveMaxFrame() uint32 {
-	if x != nil && x.ReceiveMaxFrame != nil {
-		return *x.ReceiveMaxFrame
+	if x != nil {
+		return x.ReceiveMaxFrame
 	}
 	return 0
 }
@@ -599,8 +579,8 @@ type InputData struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	PlayerId *uint64  `protobuf:"varint,1,opt,name=playerId" json:"playerId,omitempty"` //id
-	CmdList  []uint32 `protobuf:"varint,2,rep,name=cmdList" json:"cmdList,omitempty"`   //操作序列
+	PlayerId uint64   `protobuf:"varint,1,opt,name=playerId,proto3" json:"playerId,omitempty"`      //id
+	CmdList  []uint32 `protobuf:"varint,2,rep,packed,name=cmdList,proto3" json:"cmdList,omitempty"` //操作序列
 }
 
 func (x *InputData) Reset() {
@@ -636,8 +616,8 @@ func (*InputData) Descriptor() ([]byte, []int) {
 }
 
 func (x *InputData) GetPlayerId() uint64 {
-	if x != nil && x.PlayerId != nil {
-		return *x.PlayerId
+	if x != nil {
+		return x.PlayerId
 	}
 	return 0
 }
@@ -655,8 +635,8 @@ type FrameData struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	FrameID *uint32      `protobuf:"varint,1,opt,name=frameID" json:"frameID,omitempty"` //帧ID
-	Input   []*InputData `protobuf:"bytes,2,rep,name=input" json:"input,omitempty"`      //操作输入
+	FrameID uint32       `protobuf:"varint,1,opt,name=frameID,proto3" json:"frameID,omitempty"` //帧ID
+	Input   []*InputData `protobuf:"bytes,2,rep,name=input,proto3" json:"input,omitempty"`      //操作输入
 }
 
 func (x *FrameData) Reset() {
@@ -692,8 +672,8 @@ func (*FrameData) Descriptor() ([]byte, []int) {
 }
 
 func (x *FrameData) GetFrameID() uint32 {
-	if x != nil && x.FrameID != nil {
-		return *x.FrameID
+	if x != nil {
+		return x.FrameID
 	}
 	return 0
 }
@@ -711,8 +691,8 @@ type FrameMsg_S2C struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	Frames       []*FrameData `protobuf:"bytes,1,rep,name=frames" json:"frames,omitempty"`              //帧数据
-	PackTimeDiff *uint32      `protobuf:"varint,2,opt,name=packTimeDiff" json:"packTimeDiff,omitempty"` //(数据发出时间-收到时间)ms
+	Frames       []*FrameData `protobuf:"bytes,1,rep,name=frames,proto3" json:"frames,omitempty"`              //帧数据
+	PackTimeDiff uint32       `protobuf:"varint,2,opt,name=packTimeDiff,proto3" json:"packTimeDiff,omitempty"` //(数据发出时间-收到时间)ms
 }
 
 func (x *FrameMsg_S2C) Reset() {
@@ -755,8 +735,8 @@ func (x *FrameMsg_S2C) GetFrames() []*FrameData {
 }
 
 func (x *FrameMsg_S2C) GetPackTimeDiff() uint32 {
-	if x != nil && x.PackTimeDiff != nil {
-		return *x.PackTimeDiff
+	if x != nil {
+		return x.PackTimeDiff
 	}
 	return 0
 }
@@ -767,7 +747,7 @@ type C2S_ResultMsg struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	WinnerID *uint64 `protobuf:"varint,1,opt,name=winnerID" json:"winnerID,omitempty"` //胜利者ID
+	WinnerID uint64 `protobuf:"varint,1,opt,name=winnerID,proto3" json:"winnerID,omitempty"` //胜利者ID
 }
 
 func (x *C2S_ResultMsg) Reset() {
@@ -803,8 +783,8 @@ func (*C2S_ResultMsg) Descriptor() ([]byte, []int) {
 }
 
 func (x *C2S_ResultMsg) GetWinnerID() uint64 {
-	if x != nil && x.WinnerID != nil {
-		return *x.WinnerID
+	if x != nil {
+		return x.WinnerID
 	}
 	return 0
 }
@@ -815,8 +795,8 @@ type SyncFrameMsg_C2S struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	FrameBegin *uint32 `protobuf:"varint,1,opt,name=frameBegin" json:"frameBegin,omitempty"`
-	FrameEnd   *uint32 `protobuf:"varint,2,opt,name=frameEnd" json:"frameEnd,omitempty"`
+	FrameBegin uint32 `protobuf:"varint,1,opt,name=frameBegin,proto3" json:"frameBegin,omitempty"`
+	FrameEnd   uint32 `protobuf:"varint,2,opt,name=frameEnd,proto3" json:"frameEnd,omitempty"`
 }
 
 func (x *SyncFrameMsg_C2S) Reset() {
@@ -852,15 +832,15 @@ func (*SyncFrameMsg_C2S) Descriptor() ([]byte, []int) {
 }
 
 func (x *SyncFrameMsg_C2S) GetFrameBegin() uint32 {
-	if x != nil && x.FrameBegin != nil {
-		return *x.FrameBegin
+	if x != nil {
+		return x.FrameBegin
 	}
 	return 0
 }
 
 func (x *SyncFrameMsg_C2S) GetFrameEnd() uint32 {
-	if x != nil && x.FrameEnd != nil {
-		return *x.FrameEnd
+	if x != nil {
+		return x.FrameEnd
 	}
 	return 0
 }
@@ -870,7 +850,7 @@ type SyncFrameMsg_S2C struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	Frames []*FrameData `protobuf:"bytes,1,rep,name=frames" json:"frames,omitempty"` //帧数据
+	Frames []*FrameData `protobuf:"bytes,1,rep,name=frames,proto3" json:"frames,omitempty"` //帧数据
 }
 
 func (x *SyncFrameMsg_S2C) Reset() {
@@ -1004,7 +984,7 @@ var file_protocol_proto_rawDesc = []byte{
 	0x52, 0x52, 0x5f, 0x4e, 0x6f, 0x52, 0x6f, 0x6f, 0x6d, 0x10, 0x02, 0x12, 0x11, 0x0a, 0x0d, 0x45,
 	0x52, 0x52, 0x5f, 0x52, 0x6f, 0x6f, 0x6d, 0x53, 0x74, 0x61, 0x74, 0x65, 0x10, 0x03, 0x12, 0x0d,
 	0x0a, 0x09, 0x45, 0x52, 0x52, 0x5f, 0x54, 0x6f, 0x6b, 0x65, 0x6e, 0x10, 0x04, 0x42, 0x08, 0x5a,
-	0x06, 0x2f, 0x70, 0x72, 0x6f, 0x74, 0x6f,
+	0x06, 0x2f, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x62, 0x06, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x33,
 }
 
 var (

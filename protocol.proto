@@ -1,4 +1,4 @@
-syntax = "proto2";
+syntax = "proto3";
 
 package proto;
 option go_package = "/proto";
@@ -40,73 +40,73 @@ enum ErrorCode {
 
 //客户端发来的第一个消息
 message ConnectMsg_C2S {
-    optional uint64 playerId = 1; //唯一ID
-    optional uint64 battleId = 2; //战斗ID
-    optional string token = 10; //令牌
+    uint64 playerId = 1; //唯一ID
+    uint64 battleId = 2; //战斗ID
+    string token = 10; //令牌
 }
 
 //服务端返回连接结果
 message ConnectMsg_S2C {
-    optional ErrorCode errorCode = 1; //错误码
+    ErrorCode errorCode = 1; //错误码
 }
 
 //服务端返回进入房间消息
 message JoinRoomMsg_S2C {
-    optional int32 roomSeatId = 1; //自己的位置索引id(1~N)
+    int32 roomSeatId = 1; //自己的位置索引id(1~N)
     repeated uint64 others = 2; //其他人的id
     repeated int32 pros = 3; //其他人的进度
-    optional int32 randomSeed = 4; //随机种子
+    int32 randomSeed = 4; //随机种子
 }
 
 //服务端广播开始游戏消息
 message StartMsg_S2C {
-    optional int64 timeStamp = 1; //同步时间戳
+    int64 timeStamp = 1; //同步时间戳
 }
 
 //读条进度
 message ProgressMsg_C2S {
-    optional int32 pro = 1; //进度值0~100
+    int32 pro = 1; //进度值0~100
 }
 
 //读条进度
 message ProgressMsg_S2C {
-    optional uint64 playerId = 1; //id
-    optional int32 pro = 2; //进度值0~100
+     uint64 playerId = 1; //id
+     int32 pro = 2; //进度值0~100
 }
 
 message InputCmdMsg_C2S {
-    optional uint32 playerId = 1; //角色id
+     uint32 playerId = 1; //角色id
     repeated uint32 cmdList = 2; //操作序列
-    optional uint32 receiveMaxFrame = 3; //玩家收到的最大的帧
+     uint32 receiveMaxFrame = 3; //玩家收到的最大的帧
 }
 
 //帧存储操作输入
 message InputData {
-    optional uint64 playerId = 1; //id
+     uint64 playerId = 1; //id
     repeated uint32 cmdList = 2; //操作序列
 }
 
 //帧数据
 message FrameData {
-    optional uint32 frameID = 1; //帧ID
+     uint32 frameID = 1; //帧ID
     repeated InputData input = 2; //操作输入
 }
 
 //广播帧消息
 message FrameMsg_S2C {
     repeated FrameData frames = 1; //帧数据
-    optional uint32 packTimeDiff = 2; //(数据发出时间-收到时间)ms
+     uint32 packTimeDiff = 2; //(数据发出时间-收到时间)ms
 }
 
 //结果消息
 message C2S_ResultMsg {
-    optional uint64 winnerID = 1; //胜利者ID
+     uint64 winnerID = 1; //胜利者ID
 }
 
 //补帧请求
 message SyncFrameMsg_C2S {
-    optional uint32 frameBegin = 1;
-    optional uint32 frameEnd = 2;
+     uint32 frameBegin = 1;
+     uint32 frameEnd = 2;
 }
 
 message SyncFrameMsg_S2C {
