@@ -1,42 +1,49 @@
 package room
 
 import (
+	"falcon-net/agent"
 	"fmt"
 	"sync"
 )
 
 // RoomManager 房间管理器
 type RoomManager struct {
-	room map[uint64]*Room
-	wg   sync.WaitGroup
-	rw   sync.RWMutex
+	room     map[uint64]*Room
+	nameDict map[string]uint64
+	wg       sync.WaitGroup
+	rw       sync.RWMutex
 }
 
-// NewRoomManager 构造
-func NewRoomManager() *RoomManager {
-	m := &RoomManager{
-		room: make(map[uint64]*Room),
+var RoomMan *RoomManager
+
+// InitRoomManager 构造
+func InitRoomManager() {
+	RoomMan = &RoomManager{
+		room:     make(map[uint64]*Room),
+		nameDict: make(map[string]uint64),
 	}
-	return m
 }
 
 // CreateRoom 创建房间
-func (m *RoomManager) CreateRoom(id uint64, typeID int32, playerID []uint64, randomSeed int32, logicServer string) (*Room, error) {
+func (m *RoomManager) CreateRoom(name string, typeID int32, playerAgent *agent.PlayerAgent, randomSeed int32) (*Room, error) {
 	m.rw.Lock()
 	defer m.rw.Unlock()
+	id, ok := m.nameDict[name]
+	if ok {
+		return nil, fmt.Errorf("room name[%s] exists", name)
+	}
 	r, ok := m.room[id]
 	if ok {
 		return nil, fmt.Errorf("room id[%d] exists", id)
 	}
-	r = NewRoom(id, typeID, playerID, randomSeed, logicServer)
+	r = NewRoom(name, playerAgent, typeID, randomSeed)
 	m.room[id] = r
+	m.nameDict[name] = r.roomID
 	go func() {
-		m.wg.Add(1)
 		defer func() {
 			m.rw.Lock()
 			delete(m.room, id)
 			m.rw.Unlock()
-			m.wg.Done()
 		}()
 		r.Run()
 	}()
@@ -51,11 +58,20 @@ func (m *RoomManager) GetRoom(id uint64) *Room {
 	return r
 }
 
+func (m *RoomManager) GetRoomByName(name string) *Room {
+	m.rw.RLock()
+	defer m.rw.RUnlock()
+	id, ok := m.nameDict[name]
+	if ok {
+		return m.room[id]
+	}
+	return nil
+}
+
 // RoomNum 获得房间数量
 func (m *RoomManager) RoomNum() int {
 	m.rw.RLock()
 	defer m.rw.RUnlock()
-
 	return len(m.room)
 }
 

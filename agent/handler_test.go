@@ -1,4 +1,4 @@
-package main
+package agent
 
 import (
 	proto2 "falcon-net/proto"
@@ -7,7 +7,7 @@ import (
 )
 
 func TestRegisterHandler(t *testing.T) {
-	initHandlers()
+	InitHandlers()
 	handler := getHandler(uint8(proto2.ProtoSeq_Connect_C2S))
 	assert.NotNil(t, handler)
 	handler = getHandler(uint8(proto2.ProtoSeq_BEGIN))
@@ -19,7 +19,7 @@ func TestUnRegisterHandler(t *testing.T) {
 }
 
 func TestGetHandler(t *testing.T) {
-	initHandlers()
+	InitHandlers()
 	handler := getHandler(uint8(proto2.ProtoSeq_Connect_C2S))
 	assert.NotNil(t, handler)
 }

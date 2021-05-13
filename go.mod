@@ -3,6 +3,7 @@ module falcon-net
 go 1.15
 
 require (
+	github.com/byebyebruce/lockstepserver v0.1.0
 	github.com/davecgh/go-spew v1.1.1
 	github.com/golang/protobuf v1.5.2
 	github.com/klauspost/reedsolomon v1.9.12 // indirect
@@ -18,4 +19,5 @@ require (
 	golang.org/x/crypto v0.0.0-20210415154028-4f45737414dc // indirect
 	golang.org/x/net v0.0.0-20210420210106-798c2154c571
 	google.golang.org/protobuf v1.26.0
+	honnef.co/go/tools v0.0.0-20190523083050-ea95bdfd59fc
 )

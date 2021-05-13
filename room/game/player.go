@@ -1,6 +1,7 @@
 package game
 
 import (
+	"falcon-net/agent"
 	"github.com/byebyebruce/lockstepserver/network"
 	"time"
 )
@@ -13,15 +14,15 @@ type Player struct {
 	loadingProgress   int32
 	lastHeartbeatTime int64
 	sendFrameCount    uint32
-	client            *network.Conn
+	playerAgent       *agent.PlayerAgent
 }
 
-func NewPlayer(id uint64, idx int32) *Player {
+func NewPlayer(id uint64, idx int32, playerAgent *agent.PlayerAgent) *Player {
 	p := &Player{
-		id:  id,
-		idx: idx,
+		id:          id,
+		idx:         idx,
+		playerAgent: playerAgent,
 	}
-
 	return p
 }
 

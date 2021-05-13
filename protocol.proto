@@ -11,7 +11,7 @@ enum ProtoSeq {
     BEGIN = 0;
     Connect_C2S = 1; //连接(客户端发来第一个消息)
     Connect_S2C = 2;
-    Heartbeat_C2S = 3; //心跳(服务端返回Connect成功之后每隔1秒发送一个心跳包)
+    Heartbeat_C2S = 3; //心跳(服务端返回Connect成功之后每隔10秒发送一个心跳包)
     Heartbeat_S2C = 4;
     JoinRoom_C2S = 5; //进入
     JoinRoom_S2C = 6;
@@ -26,6 +26,8 @@ enum ProtoSeq {
     CloseRoom_S2C = 18; //房间关闭
     SyncFrame_C2S = 19;
     SyncFrame_S2C = 20;
+    CreateRoom_C2S = 21;
+    CreateRoom_S2C = 22;
     END = 255;
 }
 
@@ -36,6 +38,7 @@ enum ErrorCode {
     ERR_NoRoom = 2; //没有房间
     ERR_RoomState = 3; //房间状态不正确
     ERR_Token = 4; //Token验证失败
+    ERR_RoomExist = 5; //房间已经存在
 }
 
 //客户端发来的第一个消息
@@ -50,15 +53,34 @@ message ConnectMsg_S2C {
     ErrorCode errorCode = 1; //错误码
 }
 
-//服务端返回进入房间消息
-message JoinRoomMsg_S2C {
-    int32 roomSeatId = 1; //自己的位置索引id(1~N)
-    repeated uint64 others = 2; //其他人的id
-    repeated int32 pros = 3; //其他人的进度
-    int32 randomSeed = 4; //随机种子
+//创建房间
+message CreateRoomMsg_C2S {
+    string name = 1;
 }
 
-//服务端广播开始游戏消息
+message CreateRoomMsg_S2C {
+    ErrorCode errorCode = 1; //错误码
+    uint64 roomId = 2;
+    int32 seatIndex = 3;
+}
+
+message JoinRoomMsg_C2S {
+    string name = 1;
+}
+
+//服务端返回进入房间消息
+message JoinRoomMsg_S2C {
+    int32 seatIndex = 1; //自己的位置索引id(1~N)
+    repeated PlayerDTO others = 2; //其它玩家的信息，包含id，索引位置，进度加载百分比
+    int32 randomSeed = 3; //随机种子
+}
+
+//广播所有人，是否准备OK
+message ReadyMsg_S2C {
+    repeated PlayerDTO players = 1; //玩家准备状态
+}
+
+//服务端广播开始游戏消息，优先走KCP，KCP不通的话，走TCP
 message StartMsg_S2C {
     int64 timeStamp = 1; //同步时间戳
 }
@@ -68,49 +90,56 @@ message ProgressMsg_C2S {
     int32 pro = 1; //进度值0~100
 }
 
-//读条进度
+//读条进度，广播给所有玩家
 message ProgressMsg_S2C {
-     uint64 playerId = 1; //id
-     int32 pro = 2; //进度值0~100
+    uint64 playerId = 1; //id
+    int32 pro = 2; //进度值0~100
 }
 
+//上传序列帧
 message InputCmdMsg_C2S {
-     uint32 playerId = 1; //角色id
     repeated uint32 cmdList = 2; //操作序列
-     uint32 receiveMaxFrame = 3; //玩家收到的最大的帧
+    uint32 receiveMaxFrame = 3; //玩家收到的最大的帧
 }
 
-//帧存储操作输入
+//帧存储操作输入 UDP
 message InputData {
-     uint64 playerId = 1; //id
+    uint64 playerId = 1; //id
     repeated uint32 cmdList = 2; //操作序列
 }
 
 //帧数据
 message FrameData {
-     uint32 frameID = 1; //帧ID
+    uint32 frameID = 1; //帧ID
     repeated InputData input = 2; //操作输入
 }
 
-//广播帧消息
+//广播帧消息  UDP
 message FrameMsg_S2C {
     repeated FrameData frames = 1; //帧数据
-     uint32 packTimeDiff = 2; //(数据发出时间-收到时间)ms
+    uint32 packTimeDiff = 2; //(数据发出时间-收到时间)ms
 }
 
 //结果消息
-message C2S_ResultMsg {
-     uint64 winnerID = 1; //胜利者ID
+message ResultMsg_C2S {
+    uint64 winnerID = 1; //胜利者ID
 }
 
-//补帧请求
+//补帧请求 KCP or TCP
 message SyncFrameMsg_C2S {
-     uint32 frameBegin = 1;
-     uint32 frameEnd = 2;
+    uint32 frameBegin = 1;
+    uint32 frameEnd = 2;
 }
 
 message SyncFrameMsg_S2C {
     repeated FrameData frames = 1; //帧数据
+}
+
+message PlayerDTO {
+    uint64 playerId = 1;
+    int32 seatIndex = 2;
+    int32 process = 3;
+    bool isReady = 4;
 }
 
 

@@ -1,4 +1,4 @@
-package main
+package agent
 
 import (
 	proto2 "falcon-net/proto"
@@ -6,7 +6,7 @@ import (
 	"sync"
 )
 
-type handlerFunc func(uint8, proto.Message, *req, *playerAgent) error
+type handlerFunc func(uint8, proto.Message, *Req, *PlayerAgent) error
 
 var handlerMap map[uint8]handlerFunc
 var lock sync.RWMutex
@@ -32,14 +32,26 @@ func getHandler(msgId uint8) handlerFunc {
 	return handlerMap[msgId]
 }
 
-func connectHandler(msgId uint8, msg proto.Message, req *req, agent *playerAgent) error {
+func connectHandler(msgId uint8, msg proto.Message, req *Req, agent *PlayerAgent) error {
 	agent.writeMsgByReqConn(
 		uint8(proto2.ProtoSeq_Connect_S2C),
 		&proto2.ConnectMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok},
-		req.conn)
+		req.Conn)
 	return nil
 }
 
-func initHandlers() {
+func createRoomHandler(msgId uint8, msg proto.Message, req *Req, agent *PlayerAgent) error {
+	return nil
+}
+
+func joinRoomHandler(msgId uint8, msg proto.Message, req *Req, agent *PlayerAgent) error {
+	return nil
+}
+
+func heartbeatHandler(msgId uint8, msg proto.Message, req *Req, agent *PlayerAgent) error {
+	return nil
+}
+
+func InitHandlers() {
 	registerHandler(uint8(proto2.ProtoSeq_Connect_C2S), connectHandler)
 }

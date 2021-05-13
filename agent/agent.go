@@ -1,4 +1,4 @@
-package main
+package agent
 
 import (
 	"falcon-net/msg"
@@ -19,32 +19,32 @@ const (
 	QUICChannel
 )
 
-type agentManage struct {
-	agents map[uint64]*playerAgent
+type AgentManage struct {
+	agents map[uint64]*PlayerAgent
 	conns  map[string]uint64
 	lock   sync.Mutex
 }
 
-var agentMan *agentManage
+var AgentMan *AgentManage
 
-type playerAgent struct {
-	playerId  uint64
-	die       chan struct{}
-	dieOnce   sync.Once
-	in        chan *req
-	tcpConn   net.Conn
-	kcpConn   net.Conn
-	udpConn   net.Conn
-	anonymous bool
+type PlayerAgent struct {
+	PlayerId  uint64
+	Die       chan struct{}
+	DieOnce   sync.Once
+	In        chan *Req
+	TcpConn   net.Conn
+	KcpConn   net.Conn
+	UdpConn   net.Conn
+	Anonymous bool
 }
 
-func (a *playerAgent) run() {
+func (a *PlayerAgent) Run() {
 	defer func() {
 		a.close()
 	}()
 	for {
 		select {
-		case req, ok := <-a.in:
+		case req, ok := <-a.In:
 			if !ok {
 				return
 			}
@@ -52,14 +52,14 @@ func (a *playerAgent) run() {
 			if err != nil {
 				return
 			}
-		case <-a.die:
+		case <-a.Die:
 			return
 		}
 	}
 }
 
-func (a *playerAgent) handleReq(req *req) error {
-	message, err := msg.MsgCoder.Decode(req.payload)
+func (a *PlayerAgent) handleReq(req *Req) error {
+	message, err := msg.MsgCoder.Decode(req.Payload)
 	if err != nil {
 		log.Errorf("decode request message failed")
 		return err
@@ -72,17 +72,17 @@ func (a *playerAgent) handleReq(req *req) error {
 	return handler(message.MsgId, message.PbMsg, req, a)
 }
 
-func (a *playerAgent) writeMsg(msgId uint8, pbMsg proto.Message, channel NetChannel) error {
-	conn := a.tcpConn
+func (a *PlayerAgent) writeMsg(msgId uint8, pbMsg proto.Message, channel NetChannel) error {
+	conn := a.TcpConn
 	switch channel {
 	case TCPChannel:
-		conn = a.tcpConn
+		conn = a.TcpConn
 	case KCPChannel:
-		conn = a.kcpConn
+		conn = a.KcpConn
 	case UDPChannel:
-		conn = a.udpConn
+		conn = a.UdpConn
 	default:
-		conn = a.tcpConn
+		conn = a.TcpConn
 	}
 	payload, err := msg.MsgCoder.Encode(msgId, pbMsg)
 	if err != nil {
@@ -92,7 +92,7 @@ func (a *playerAgent) writeMsg(msgId uint8, pbMsg proto.Message, channel NetChan
 	return err
 }
 
-func (a *playerAgent) writeMsgByReqConn(msgId uint8, pbMsg proto.Message, conn net.Conn) error {
+func (a *PlayerAgent) writeMsgByReqConn(msgId uint8, pbMsg proto.Message, conn net.Conn) error {
 	payload, err := msg.MsgCoder.Encode(msgId, pbMsg)
 	if err != nil {
 		return err
@@ -101,20 +101,20 @@ func (a *playerAgent) writeMsgByReqConn(msgId uint8, pbMsg proto.Message, conn n
 	return err
 }
 
-func (a *playerAgent) close() error {
+func (a *PlayerAgent) close() error {
 	var once bool
-	a.dieOnce.Do(func() {
+	a.DieOnce.Do(func() {
 		once = true
 	})
 	if once {
-		if a.tcpConn != nil {
-			a.tcpConn.Close()
+		if a.TcpConn != nil {
+			a.TcpConn.Close()
 		}
-		if a.kcpConn != nil {
-			a.kcpConn.Close()
+		if a.KcpConn != nil {
+			a.KcpConn.Close()
 		}
-		if a.udpConn != nil {
-			a.udpConn.Close()
+		if a.UdpConn != nil {
+			a.UdpConn.Close()
 		}
 		return nil
 	} else {
@@ -122,14 +122,14 @@ func (a *playerAgent) close() error {
 	}
 }
 
-func initAgentMan() {
-	agentMan = &agentManage{
-		agents: make(map[uint64]*playerAgent),
+func InitAgentMan() {
+	AgentMan = &AgentManage{
+		agents: make(map[uint64]*PlayerAgent),
 		conns:  make(map[string]uint64),
 	}
 }
 
-func (am *agentManage) getAgentByRemote(remoteAddr string) *playerAgent {
+func (am *AgentManage) GetAgentByRemote(remoteAddr string) *PlayerAgent {
 	am.lock.Lock()
 	defer am.lock.Unlock()
 	playerId := am.conns[remoteAddr]
@@ -140,13 +140,13 @@ func (am *agentManage) getAgentByRemote(remoteAddr string) *playerAgent {
 	}
 }
 
-func (am *agentManage) getAgentByPlayer(playerId uint64) *playerAgent {
+func (am *AgentManage) GetAgentByPlayer(playerId uint64) *PlayerAgent {
 	am.lock.Lock()
 	defer am.lock.Unlock()
 	return am.agents[playerId]
 }
 
-func (am *agentManage) setAgent(remoteAddr string, playerId uint64, agent *playerAgent) {
+func (am *AgentManage) SetAgent(remoteAddr string, playerId uint64, agent *PlayerAgent) {
 	am.lock.Lock()
 	defer am.lock.Unlock()
 	am.conns[remoteAddr] = playerId

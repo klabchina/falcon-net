@@ -1,32 +1,30 @@
 package game
 
 import (
-	"time"
-
-	"github.com/byebyebruce/lockstepserver/pb"
-	"github.com/byebyebruce/lockstepserver/protocol"
+	"falcon-net/agent"
+	"falcon-net/msg"
+	proto2 "falcon-net/proto"
 	"github.com/golang/protobuf/proto"
-
-	l4g "github.com/alecthomas/log4go"
-	"github.com/byebyebruce/lockstepserver/network"
+	l4g "github.com/sirupsen/logrus"
+	"sync"
+	"time"
 )
 
 // GameState 游戏状态
 type GameState int
 
 const (
-	k_Ready  GameState = 0 //准备阶段
-	k_Gaming           = 1 //战斗中阶段
-	k_Over             = 2 //结束阶段
-	k_Stop             = 3 //停止
+	Ready  GameState = iota //准备阶段
+	Gaming                  //战斗中阶段
+	Over                    //结束阶段
+	Stop                    //停止
 )
 
 const (
-	MaxReadyTime          int64  = 20            //准备阶段最长时间，如果超过这个时间没人连进来直接关闭游戏
-	MaxGameFrame          uint32 = 30*60*3 + 100 //每局最大帧数
-	BroadcastOffsetFrames        = 3             //每隔多少帧广播一次
-	kMaxFrameDataPerMsg          = 60            //每个消息包最多包含多少个帧数据
-	kBadNetworkThreshold         = 2             //这个时间段没有收到心跳包认为他网络很差，不再持续给发包(网络层的读写时间设置的比较长，客户端要求的方案)
+	MaxReadyTime         int64  = 20            //准备阶段最长时间，如果超过这个时间没人连进来直接关闭游戏
+	MaxGameFrame         uint32 = 30*60*3 + 100 //每局最大帧数
+	kMaxFrameDataPerMsg         = 3             //每个消息包最多包含多少个帧数据
+	kBadNetworkThreshold        = 2             //这个时间段没有收到心跳包认为他网络很差，不再持续给发包(网络层的读写时间设置的比较长，客户端要求的方案)
 )
 
 type gameListener interface {
@@ -41,40 +39,42 @@ type Game struct {
 	id               uint64
 	startTime        int64
 	randomSeed       int32
-	State            GameState
-	players          map[uint64]*Player
+	state            GameState
+	seats            map[int]uint64
+	players          map[uint64]*Player //key is index info
 	logic            *lockstep
 	clientFrameCount uint32
-
-	result map[uint64]uint64
-
-	listener gameListener
-
-	dirty bool
+	listener         gameListener
+	lock             sync.Mutex
 }
 
 // NewGame 构造游戏
-func NewGame(id uint64, players []uint64, randomSeed int32, listener gameListener) *Game {
+func NewGame(id uint64, playerAgent *agent.PlayerAgent, randomSeed int32, listener gameListener) *Game {
 	g := &Game{
 		id:         id,
+		seats:      make(map[int]uint64),
 		players:    make(map[uint64]*Player),
 		logic:      newLockstep(),
 		startTime:  time.Now().Unix(),
 		randomSeed: randomSeed,
 		listener:   listener,
-		result:     make(map[uint64]uint64),
 	}
-
-	for k, v := range players {
-		g.players[v] = NewPlayer(v, int32(k+1))
-	}
-
 	return g
+}
+
+func (g *Game) playerJoin(playerAgent *agent.PlayerAgent) error {
+	g.lock.Lock()
+	defer g.lock.Unlock()
+	return nil
+}
+
+func (g *Game) HashPlayer(playerId uint64) bool {
+	player := g.players[playerId]
+	return player != nil
 }
 
 // JoinGame 加入游戏
 func (g *Game) JoinGame(id uint64, conn *network.Conn) bool {
-
 	msg := &pb.S2C_ConnectMsg{
 		ErrorCode: pb.ERRORCODE_ERR_Ok.Enum(),
 	}
@@ -98,13 +98,9 @@ func (g *Game) JoinGame(id uint64, conn *network.Conn) bool {
 		p.client.PutExtraData(nil)
 		l4g.Error("[game(%d)] player[%d] replace", g.id, id)
 	}
-
 	p.Connect(conn)
-
 	p.SendMessage(protocol.NewPacket(uint8(pb.ID_MSG_Connect), msg))
-
 	g.listener.OnJoinGame(g.id, id)
-
 	return true
 
 }
@@ -125,24 +121,19 @@ func (g *Game) LeaveGame(id uint64) bool {
 }
 
 // ProcessMsg 处理消息
-func (g *Game) ProcessMsg(id uint64, msg *protocol.Packet) {
-
-	player, ok := g.players[id]
+func (g *Game) ProcessMsg(playerId uint64, msg *msg.Message) {
+	player, ok := g.players[playerId]
 	if !ok {
 		l4g.Error("[game(%d)] processMsg player[%d] msg=[%d]", g.id, player.id, msg.GetMessageID())
 		return
 	}
 	l4g.Info("[game(%d)] processMsg player[%d] msg=[%d]", g.id, player.id, msg.GetMessageID())
-
-	msgID := pb.ID(msg.GetMessageID())
-
-	switch msgID {
-	case pb.ID_MSG_JoinRoom:
+	switch proto2.ProtoSeq(msg.MsgId) {
+	case proto2.ProtoSeq_JoinRoom_C2S:
 		msg := &pb.S2C_JoinRoomMsg{
 			Roomseatid: proto.Int32(player.idx),
 			RandomSeed: proto.Int32(g.randomSeed),
 		}
-
 		for _, v := range g.players {
 			if player.id == v.id {
 				continue
@@ -152,8 +143,7 @@ func (g *Game) ProcessMsg(id uint64, msg *protocol.Packet) {
 		}
 
 		player.SendMessage(protocol.NewPacket(uint8(pb.ID_MSG_JoinRoom), msg))
-
-	case pb.ID_MSG_Progress:
+	case proto2.ProtoSeq_Progress_C2S:
 		if g.State > k_Ready {
 			break
 		}
@@ -169,11 +159,10 @@ func (g *Game) ProcessMsg(id uint64, msg *protocol.Packet) {
 			Pro: m.Pro,
 		})
 		g.broadcastExclude(msg, player.id)
-
-	case pb.ID_MSG_Heartbeat:
+	case proto2.ProtoSeq_Ready_C2S:
 		player.SendMessage(protocol.NewPacket(uint8(pb.ID_MSG_Heartbeat), nil))
 		player.RefreshHeartbeatTime()
-	case pb.ID_MSG_Ready:
+	case proto2.ProtoSeq_Input_C2S:
 		if k_Ready == g.State {
 			g.doReady(player)
 		} else if k_Gaming == g.State {
@@ -184,7 +173,6 @@ func (g *Game) ProcessMsg(id uint64, msg *protocol.Packet) {
 		} else {
 			l4g.Error("[game(%d)] ID_MSG_Ready player[%d] state error:[%d]", g.id, player.id, g.State)
 		}
-
 	case pb.ID_MSG_Input:
 		m := &pb.C2S_InputMsg{}
 		if err := msg.UnmarshalPB(m); nil != err {
@@ -215,9 +203,8 @@ func (g *Game) ProcessMsg(id uint64, msg *protocol.Packet) {
 
 // Tick 主逻辑
 func (g *Game) Tick(now int64) bool {
-
 	switch g.State {
-	case k_Ready:
+	case Ready:
 		delta := now - g.startTime
 		if delta < MaxReadyTime {
 			if g.checkReady() {
@@ -239,7 +226,7 @@ func (g *Game) Tick(now int64) bool {
 		}
 
 		return true
-	case k_Gaming:
+	case Gaming:
 		if g.checkOver() {
 			g.State = k_Over
 			l4g.Info("[game(%d)] game over successfully!!", g.id)
@@ -256,15 +243,14 @@ func (g *Game) Tick(now int64) bool {
 		g.broadcastFrameData()
 
 		return true
-	case k_Over:
+	case Over:
 		g.doGameOver()
 		g.State = k_Stop
 		l4g.Info("[game(%d)] do game over", g.id)
 		return true
-	case k_Stop:
+	case Stop:
 		return false
 	}
-
 	return false
 }
 
@@ -401,29 +387,6 @@ func (g *Game) broadcastFrameData() {
 		g.clientFrameCount = framesCount
 	}()
 
-	/*
-		msg := &pb.S2C_FrameMsg{}
-
-		for i := g.clientFrameCount; i < g.logic.getFrameCount(); i++ {
-			frameData := g.logic.getFrame(i)
-
-			if nil == frameData && i != (g.logic.getFrameCount()-1) {
-				continue
-			}
-
-			f := &pb.FrameData{}
-			f.FrameID = proto.Uint32(i)
-			msg.Frames = append(msg.Frames, f)
-
-			if nil != frameData {
-				f.Input = frameData.cmds
-			}
-
-		}
-		if len(msg.Frames) > 0 {
-			g.broadcast(protocol.NewPacket(uint8(pb.ID_MSG_Frame), msg))
-		}
-	*/
 	now := time.Now().Unix()
 
 	for _, p := range g.players {
