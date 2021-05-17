@@ -3,6 +3,7 @@ package agent
 import (
 	proto2 "falcon-net/proto"
 	"github.com/golang/protobuf/proto"
+	log "github.com/sirupsen/logrus"
 	"sync"
 )
 
@@ -33,6 +34,7 @@ func getHandler(msgId uint8) handlerFunc {
 }
 
 func connectHandler(msgId uint8, msg proto.Message, req *Req, agent *PlayerAgent) error {
+	log.Infof("handle connect handler:%s", req.Conn.RemoteAddr().String())
 	agent.writeMsgByReqConn(
 		uint8(proto2.ProtoSeq_Connect_S2C),
 		&proto2.ConnectMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok},
@@ -49,9 +51,11 @@ func joinRoomHandler(msgId uint8, msg proto.Message, req *Req, agent *PlayerAgen
 }
 
 func heartbeatHandler(msgId uint8, msg proto.Message, req *Req, agent *PlayerAgent) error {
+	agent.writeMsgByReqConn(uint8(proto2.ProtoSeq_Heartbeat_S2C), nil, req.Conn)
 	return nil
 }
 
 func InitHandlers() {
 	registerHandler(uint8(proto2.ProtoSeq_Connect_C2S), connectHandler)
+	registerHandler(uint8(proto2.ProtoSeq_Heartbeat_C2S), heartbeatHandler)
 }

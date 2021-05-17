@@ -35,3 +35,12 @@ func TestEncode(t *testing.T) {
 	msgLen := binary.BigEndian.Uint16(payload)
 	assert.Equal(t, uint16(len(c)+1), msgLen)
 }
+
+func TestEncodeEmptyMsg(t *testing.T) {
+	InitMessageCoder()
+	payload, err := MsgCoder.Encode(uint8(proto2.ProtoSeq_Heartbeat_S2C), nil)
+	assert.Nil(t, err)
+	assert.Equal(t, 3, len(payload))
+	msgLen := binary.BigEndian.Uint16(payload)
+	assert.Equal(t, uint16(1), msgLen)
+}

@@ -87,7 +87,9 @@ func (c *StdMessageCoder) Encode(msgId uint8, msg proto.Message) ([]byte, error)
 		return payload, nil
 	}
 	if msgId != 0 {
-		payload := []byte{msgId}
+		payload := make([]byte, 3)
+		binary.BigEndian.PutUint16(payload, uint16(1))
+		payload[2] = msgId
 		return payload, nil
 	}
 	return nil, errors.New("both msg id and msg are nil")
