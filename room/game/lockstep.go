@@ -23,14 +23,6 @@ type lockstep struct {
 	frameCount uint32
 }
 
-func newLockstep() *lockstep {
-	l := &lockstep{
-		frames: make(map[uint32]*frameData),
-	}
-
-	return l
-}
-
 func (l *lockstep) reset() {
 	l.frames = make(map[uint32]*frameData)
 	l.frameCount = 0

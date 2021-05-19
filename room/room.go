@@ -2,14 +2,10 @@ package room
 
 import (
 	"falcon-net/agent"
-	"falcon-net/msg"
 	"falcon-net/room/game"
-	"github.com/byebyebruce/lockstepserver/protocol"
 	l4g "github.com/sirupsen/logrus"
-	"honnef.co/go/tools/config"
 	"math/rand"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -17,38 +13,29 @@ const (
 	FrameRate   = 15                      //房间帧率
 	TickTimer   = time.Second / FrameRate //心跳Timer
 	TimeoutTime = time.Minute * 5         //超时时间
-	MaxPlayer   = 6                       //房间最大人数
-	InQueueSize = 256
+	InQueueSize = 256                     //房间消息最大值
 )
-
-type RoomRequest struct {
-	Msg         *msg.Message
-	PlayerAgent *agent.PlayerAgent
-	C           *config.Config
-	PlayerId    uint64
-}
 
 // Room 战斗房间
 type Room struct {
 	wg        sync.WaitGroup
 	name      string
 	roomID    uint64
-	closeFlag int32
 	timeStamp int64
 	secretKey string
 	die       chan struct{}
-	msgQ      chan *RoomRequest
+	msgQ      chan *game.GameMsg
 	game      *game.Game
 }
 
 // NewRoom 构造
-func NewRoom(name string, playerAgent *agent.PlayerAgent, typeID int32, randomSeed int32) *Room {
+func NewRoom(name string, playerAgent *agent.PlayerAgent, randomSeed int32) *Room {
 	rand.Seed(time.Now().UnixNano())
 	r := &Room{
 		name:      name,
 		roomID:    rand.Uint64(),
 		die:       make(chan struct{}),
-		msgQ:      make(chan *RoomRequest, InQueueSize),
+		msgQ:      make(chan *game.GameMsg, InQueueSize),
 		timeStamp: time.Now().Unix(),
 		secretKey: "test_room",
 	}
@@ -75,15 +62,9 @@ func (r *Room) TimeStamp() int64 {
 	return r.timeStamp
 }
 
-// IsOver 是否已经结束
-func (r *Room) IsOver() bool {
-	return atomic.LoadInt32(&r.closeFlag) != 0
-}
-
 // HasPlayer 是否有这个player
 func (r *Room) HasPlayer(id uint64) bool {
-	_, exist := r.game.Players[id]
-	return exist
+	return r.game.HashPlayer(id)
 }
 
 func (r *Room) OnJoinGame(id, pid uint64) {
@@ -98,20 +79,12 @@ func (r *Room) OnLeaveGame(id, pid uint64) {
 }
 
 func (r *Room) OnGameOver(id uint64) {
-	atomic.StoreInt32(&r.closeFlag, 1)
 	l4g.Warn("[room(%d)] onGameOver", id)
 	r.wg.Add(1)
-	go func() {
-		defer r.wg.Done()
-		// TODO
-		// http result
-	}()
 }
 
-// OnMessage network.Conn callback
-func (r *Room) OnMessage(msg *msg.Message) bool {
+func (r *Room) OnMessage(msg *game.GameMsg) {
 	r.msgQ <- msg
-	return true
 }
 
 // Run 主循环
@@ -131,8 +104,8 @@ func (r *Room) Run() {
 LOOP:
 	for {
 		select {
-		case msg := <-r.msgQ:
-			r.game.ProcessMsg(msg.id, msg.msg.(*protocol.Packet))
+		case msg4Game := <-r.msgQ:
+			r.game.ProcessMsg(msg4Game)
 		case <-tickerTick.C:
 			if !r.game.Tick(time.Now().Unix()) {
 				l4g.Info("[room(%d)] tick over", r.roomID)

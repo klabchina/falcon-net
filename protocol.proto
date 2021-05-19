@@ -11,7 +11,7 @@ enum ProtoSeq {
     BEGIN = 0;
     Connect_C2S = 1; //连接(客户端发来第一个消息)
     Connect_S2C = 2;
-    Heartbeat_C2S = 3; //心跳(服务端返回Connect成功之后每隔10秒发送一个心跳包)
+    Heartbeat_C2S = 3; //心跳(服务端返回Connect成功之后每隔10-20秒发送一个心跳包)
     Heartbeat_S2C = 4;
     JoinRoom_C2S = 5; //进入
     JoinRoom_S2C = 6;
@@ -28,17 +28,20 @@ enum ProtoSeq {
     SyncFrame_S2C = 20;
     CreateRoom_C2S = 21;
     CreateRoom_S2C = 22;
+    LeaveRoom_C2S = 23;
+    LeaveRoom_S2C = 24;
     END = 255;
 }
 
 //错误码
 enum ErrorCode {
     ERR_Ok = 0; //OK
-    ERR_NoPlayer = 1; //没有这个玩家
-    ERR_NoRoom = 2; //没有房间
-    ERR_RoomState = 3; //房间状态不正确
-    ERR_Token = 4; //Token验证失败
-    ERR_RoomExist = 5; //房间已经存在
+    ERR_FAIL = 1;
+    ERR_NoPlayer = 2; //没有这个玩家
+    ERR_NoRoom = 3; //没有房间
+    ERR_RoomState = 4; //房间状态不正确
+    ERR_Token = 5; //Token验证失败
+    ERR_RoomExist = 6; //房间已经存在
 }
 
 //客户端发来的第一个消息
@@ -60,8 +63,7 @@ message CreateRoomMsg_C2S {
 
 message CreateRoomMsg_S2C {
     ErrorCode errorCode = 1; //错误码
-    uint64 roomId = 2;
-    int32 seatIndex = 3;
+    RoomDTO room = 2;
 }
 
 message JoinRoomMsg_C2S {
@@ -70,14 +72,20 @@ message JoinRoomMsg_C2S {
 
 //服务端返回进入房间消息
 message JoinRoomMsg_S2C {
-    int32 seatIndex = 1; //自己的位置索引id(1~N)
-    repeated PlayerDTO others = 2; //其它玩家的信息，包含id，索引位置，进度加载百分比
-    int32 randomSeed = 3; //随机种子
+    ErrorCode errorCode = 1; //错误码
+    RoomDTO room = 2;
+}
+
+message LeaveRoomS2C {
+    ErrorCode errorCode = 1; //错误码
+    uint64 playerId = 2;
 }
 
 //广播所有人，是否准备OK
 message ReadyMsg_S2C {
-    repeated PlayerDTO players = 1; //玩家准备状态
+    ErrorCode errorCode = 1; //错误码
+    uint64 playerId = 2;
+    bool isReady = 3;
 }
 
 //服务端广播开始游戏消息，优先走KCP，KCP不通的话，走TCP
@@ -133,6 +141,15 @@ message SyncFrameMsg_C2S {
 
 message SyncFrameMsg_S2C {
     repeated FrameData frames = 1; //帧数据
+}
+
+message RoomDTO {
+    string name = 1;
+    uint64 id = 2;
+    repeated PlayerDTO players = 3;
+    int32 status = 4;
+    int32 randomSeed = 5; //随机种子
+    int32 maxPlayer = 6; //房间容许的最大数量
 }
 
 message PlayerDTO {

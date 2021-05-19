@@ -35,6 +35,7 @@ type PlayerAgent struct {
 	TcpConn   net.Conn
 	KcpConn   net.Conn
 	UdpConn   net.Conn
+	CurConn   net.Conn
 	Anonymous bool
 }
 
