@@ -73,7 +73,7 @@ func (a *PlayerAgent) handleReq(req *Req) error {
 	return handler(message.MsgId, message.PbMsg, req, a)
 }
 
-func (a *PlayerAgent) writeMsg(msgId uint8, pbMsg proto.Message, channel NetChannel) error {
+func (a *PlayerAgent) WriteMsg(msgId uint8, pbMsg proto.Message, channel NetChannel) error {
 	conn := a.TcpConn
 	switch channel {
 	case TCPChannel:
@@ -93,7 +93,7 @@ func (a *PlayerAgent) writeMsg(msgId uint8, pbMsg proto.Message, channel NetChan
 	return err
 }
 
-func (a *PlayerAgent) writeMsgByReqConn(msgId uint8, pbMsg proto.Message, conn net.Conn) error {
+func (a *PlayerAgent) WriteMsgByReqConn(msgId uint8, pbMsg proto.Message, conn net.Conn) error {
 	payload, err := msg.MsgCoder.Encode(msgId, pbMsg)
 	if err != nil {
 		return err

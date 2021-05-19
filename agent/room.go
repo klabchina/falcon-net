@@ -1,8 +1,6 @@
-package room
+package agent
 
 import (
-	"falcon-net/agent"
-	"falcon-net/room/game"
 	l4g "github.com/sirupsen/logrus"
 	"math/rand"
 	"sync"
@@ -24,22 +22,22 @@ type Room struct {
 	timeStamp int64
 	secretKey string
 	die       chan struct{}
-	msgQ      chan *game.GameMsg
-	game      *game.Game
+	msgQ      chan *GameMsg
+	game      *Game
 }
 
 // NewRoom 构造
-func NewRoom(name string, playerAgent *agent.PlayerAgent, randomSeed int32) *Room {
+func NewRoom(name string, playerAgent *PlayerAgent, randomSeed int32) *Room {
 	rand.Seed(time.Now().UnixNano())
 	r := &Room{
 		name:      name,
 		roomID:    rand.Uint64(),
 		die:       make(chan struct{}),
-		msgQ:      make(chan *game.GameMsg, InQueueSize),
+		msgQ:      make(chan *GameMsg, InQueueSize),
 		timeStamp: time.Now().Unix(),
 		secretKey: "test_room",
 	}
-	r.game = game.NewGame(r.roomID, playerAgent, randomSeed, r)
+	r.game = NewGame(r.roomID, playerAgent, randomSeed, r)
 	return r
 }
 
@@ -83,7 +81,7 @@ func (r *Room) OnGameOver(id uint64) {
 	r.wg.Add(1)
 }
 
-func (r *Room) OnMessage(msg *game.GameMsg) {
+func (r *Room) OnMessage(msg *GameMsg) {
 	r.msgQ <- msg
 }
 

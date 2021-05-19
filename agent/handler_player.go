@@ -2,7 +2,6 @@ package agent
 
 import (
 	proto2 "falcon-net/proto"
-	"falcon-net/room"
 	"github.com/golang/protobuf/proto"
 	"math/rand"
 	"sync"
@@ -35,7 +34,7 @@ func getHandler(msgId uint8) handlerFunc {
 }
 
 func connectHandler(msgId uint8, msg proto.Message, req *Req, agent *PlayerAgent) error {
-	agent.writeMsgByReqConn(
+	agent.WriteMsgByReqConn(
 		uint8(proto2.ProtoSeq_Connect_S2C),
 		&proto2.ConnectMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok},
 		req.Conn)
@@ -44,11 +43,11 @@ func connectHandler(msgId uint8, msg proto.Message, req *Req, agent *PlayerAgent
 
 func createRoomHandler(msgId uint8, msg proto.Message, req *Req, agent *PlayerAgent) error {
 	createRoomMsg := msg.(*proto2.CreateRoomMsg_C2S)
-	_, err := room.RoomMan.CreateRoom(createRoomMsg.Name, agent, rand.Int31())
+	_, err := RoomMan.CreateRoom(createRoomMsg.Name, agent, rand.Int31())
 	if err != nil {
-		agent.writeMsgByReqConn(uint8(proto2.ProtoSeq_CreateRoom_S2C), &proto2.CreateRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL}, req.Conn)
+		agent.WriteMsgByReqConn(uint8(proto2.ProtoSeq_CreateRoom_S2C), &proto2.CreateRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL}, req.Conn)
 	} else {
-		agent.writeMsgByReqConn(uint8(proto2.ProtoSeq_CreateRoom_S2C), &proto2.CreateRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok}, req.Conn)
+		agent.WriteMsgByReqConn(uint8(proto2.ProtoSeq_CreateRoom_S2C), &proto2.CreateRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok}, req.Conn)
 	}
 	return nil
 }
@@ -58,7 +57,7 @@ func joinRoomHandler(msgId uint8, msg proto.Message, req *Req, agent *PlayerAgen
 }
 
 func heartbeatHandler(msgId uint8, msg proto.Message, req *Req, agent *PlayerAgent) error {
-	agent.writeMsgByReqConn(uint8(proto2.ProtoSeq_Heartbeat_S2C), nil, req.Conn)
+	agent.WriteMsgByReqConn(uint8(proto2.ProtoSeq_Heartbeat_S2C), nil, req.Conn)
 	return nil
 }
 

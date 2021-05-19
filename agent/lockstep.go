@@ -1,4 +1,4 @@
-package game
+package agent
 
 import (
 	"github.com/byebyebruce/lockstepserver/pb"

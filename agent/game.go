@@ -1,8 +1,7 @@
-package game
+package agent
 
 import (
 	"errors"
-	"falcon-net/agent"
 	"falcon-net/msg"
 	"fmt"
 	"github.com/byebyebruce/lockstepserver/network"
@@ -40,7 +39,7 @@ type gameListener interface {
 
 type GameMsg struct {
 	Msg         *msg.Message
-	PlayerAgent *agent.PlayerAgent
+	PlayerAgent *PlayerAgent
 	C           *config.Config
 }
 
@@ -59,7 +58,7 @@ type Game struct {
 }
 
 // NewGame 构造游戏
-func NewGame(id uint64, playerAgent *agent.PlayerAgent, randomSeed int32, listener gameListener) *Game {
+func NewGame(id uint64, playerAgent *PlayerAgent, randomSeed int32, listener gameListener) *Game {
 	g := &Game{
 		id:         id,
 		seats:      make(map[int]uint64),
@@ -72,7 +71,7 @@ func NewGame(id uint64, playerAgent *agent.PlayerAgent, randomSeed int32, listen
 	return g
 }
 
-func (g *Game) PlayerJoin(playerAgent *agent.PlayerAgent) (int, error) {
+func (g *Game) PlayerJoin(playerAgent *PlayerAgent) (int, error) {
 	g.lock.Lock()
 	defer g.lock.Unlock()
 	if len(g.seats) >= MaxPlayer {
