@@ -1,4 +1,4 @@
-package agent
+package model
 
 import (
 	"github.com/byebyebruce/lockstepserver/pb"

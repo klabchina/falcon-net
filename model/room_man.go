@@ -1,6 +1,7 @@
-package agent
+package model
 
 import (
+	"falcon-net/agent"
 	"fmt"
 	"sync"
 )
@@ -24,7 +25,7 @@ func InitRoomManager() {
 }
 
 // CreateRoom 创建房间
-func (m *RoomManager) CreateRoom(name string, playerAgent *PlayerAgent, randomSeed int32) (*Room, error) {
+func (m *RoomManager) CreateRoom(name string, playerAgent agent.Agent, randomSeed int32) (*Room, error) {
 	m.rw.Lock()
 	defer m.rw.Unlock()
 	id, ok := m.nameDict[name]

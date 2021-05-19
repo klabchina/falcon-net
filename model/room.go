@@ -1,6 +1,7 @@
-package agent
+package model
 
 import (
+	"falcon-net/agent"
 	l4g "github.com/sirupsen/logrus"
 	"math/rand"
 	"sync"
@@ -27,7 +28,7 @@ type Room struct {
 }
 
 // NewRoom 构造
-func NewRoom(name string, playerAgent *PlayerAgent, randomSeed int32) *Room {
+func NewRoom(name string, playerAgent agent.Agent, randomSeed int32) *Room {
 	rand.Seed(time.Now().UnixNano())
 	r := &Room{
 		name:      name,
@@ -66,18 +67,18 @@ func (r *Room) HasPlayer(id uint64) bool {
 }
 
 func (r *Room) OnJoinGame(id, pid uint64) {
-	l4g.Warn("[room(%d)] onJoinGame %d", id, pid)
+	l4g.Warnf("[room(%d)] onJoinGame %d", id, pid)
 }
 func (r *Room) OnGameStart(id uint64) {
-	l4g.Warn("[room(%d)] onGameStart", id)
+	l4g.Warnf("[room(%d)] onGameStart", id)
 }
 
 func (r *Room) OnLeaveGame(id, pid uint64) {
-	l4g.Warn("[room(%d)] onLeaveGame %d", id, pid)
+	l4g.Warnf("[room(%d)] onLeaveGame %d", id, pid)
 }
 
 func (r *Room) OnGameOver(id uint64) {
-	l4g.Warn("[room(%d)] onGameOver", id)
+	l4g.Warnf("[room(%d)] onGameOver", id)
 	r.wg.Add(1)
 }
 
@@ -91,14 +92,14 @@ func (r *Room) Run() {
 	defer r.wg.Done()
 	defer func() {
 		r.game.Cleanup()
-		l4g.Warn("[room(%d)] quit! total time=[%d]", r.roomID, time.Now().Unix()-r.timeStamp)
+		l4g.Warnf("[room(%d)] quit! total time=[%d]", r.roomID, time.Now().Unix()-r.timeStamp)
 	}()
 	//心跳
 	tickerTick := time.NewTicker(TickTimer)
 	defer tickerTick.Stop()
 	//超时timer
 	timeoutTimer := time.NewTimer(TimeoutTime)
-	l4g.Info("[room(%d)] running...", r.roomID)
+	l4g.Infof("[room(%d)] running...", r.roomID)
 LOOP:
 	for {
 		select {
@@ -106,20 +107,20 @@ LOOP:
 			r.game.ProcessMsg(msg4Game)
 		case <-tickerTick.C:
 			if !r.game.Tick(time.Now().Unix()) {
-				l4g.Info("[room(%d)] tick over", r.roomID)
+				l4g.Infof("[room(%d)] tick over", r.roomID)
 				//用来标起退出for循环，不标记的话，则退出case
 				break LOOP
 			}
 		case <-r.die:
-			l4g.Error("[room(%d)] force exit", r.roomID)
+			l4g.Errorf("[room(%d)] force exit", r.roomID)
 			return
 		case <-timeoutTimer.C:
-			l4g.Error("[room(%d)] time out", r.roomID)
+			l4g.Errorf("[room(%d)] time out", r.roomID)
 			return
 		}
 	}
 	r.game.Close()
-	l4g.Info("[room(%d)] quiting...", r.roomID)
+	l4g.Infof("[room(%d)] quiting...", r.roomID)
 	waitMoment := time.NewTimer(time.Second * 3)
 	<-waitMoment.C
 }

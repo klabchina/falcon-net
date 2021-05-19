@@ -2,7 +2,7 @@ package main
 
 import (
 	"encoding/binary"
-	"falcon-net/agent"
+	"falcon-net/handler"
 	"falcon-net/msg"
 	rawudp "falcon-net/raw-udp"
 	"falcon-net/utils"
@@ -174,7 +174,7 @@ func main() {
 
 			}
 			//setup net param
-			config := &agent.Config{
+			config := &handler.Config{
 				Listen:       c.String("listen"),
 				RawUdpListen: c.String("raw-udp-listen"),
 				ReadDeadline: c.Duration("read-deadline"),
@@ -195,9 +195,9 @@ func main() {
 				DataShard:    c.Int("datashard"),
 				ParityShard:  c.Int("parityshard"),
 			}
-			agent.InitAgentMan()
+			handler.InitAgentMan()
 			msg.InitMessageCoder()
-			agent.InitHandlers()
+			handler.InitHandlers()
 			go sigHandler()
 			go tcpServer(config)
 			go kcpServer(config)
@@ -213,7 +213,7 @@ func main() {
 	}
 }
 
-func tcpServer(c *agent.Config) {
+func tcpServer(c *handler.Config) {
 	// resolve address & start listening
 	tcpAddr, err := net.ResolveTCPAddr("tcp4", c.Listen)
 	checkError(err)
@@ -236,7 +236,7 @@ func tcpServer(c *agent.Config) {
 	}
 }
 
-func kcpServer(c *agent.Config) {
+func kcpServer(c *handler.Config) {
 	var lis *kcp.Listener
 	if c.Fec {
 		l, err := kcp.ListenWithOptions(c.Listen, nil, c.DataShard, c.ParityShard)
@@ -274,7 +274,7 @@ func kcpServer(c *agent.Config) {
 	}
 }
 
-func rawUdpServer(c *agent.Config) {
+func rawUdpServer(c *handler.Config) {
 	l, err := rawudp.ListenWithOptions(c.RawUdpListen)
 	if err != nil {
 		checkError(err)
@@ -301,16 +301,16 @@ func checkError(err error) {
 // the goroutine is used for reading incoming PACKETS
 // each packet is defined as :
 // | 2B size | 1B msgID |     DATA       |
-func handleClient(conn net.Conn, c *agent.Config) {
+func handleClient(conn net.Conn, c *handler.Config) {
 	defer utils.PrintPanicStack()
 	die := make(chan struct{})
 	defer func() {
 		close(die)
 	}()
 	// anonymous agent
-	anonymousAgent := &agent.PlayerAgent{}
+	anonymousAgent := &handler.PlayerAgent{}
 	anonymousAgent.Die = die
-	anonymousAgent.In = make(chan *agent.Req)
+	anonymousAgent.In = make(chan *handler.Req)
 	anonymousAgent.Anonymous = true
 	// run agent logic
 	go anonymousAgent.Run()
@@ -326,12 +326,12 @@ func handleClient(conn net.Conn, c *agent.Config) {
 				return
 			}
 			payload := packet[2:n]
-			playerAgent := agent.AgentMan.GetAgentByRemote(conn.RemoteAddr().String())
+			playerAgent := handler.AgentMan.GetAgentByRemote(conn.RemoteAddr().String())
 			if playerAgent == nil {
 				playerAgent = anonymousAgent
 			}
 			select {
-			case playerAgent.In <- &agent.Req{Payload: payload, Conn: conn, C: c}:
+			case playerAgent.In <- &handler.Req{Payload: payload, Conn: conn, C: c}:
 			}
 		}
 	} else {
@@ -353,12 +353,12 @@ func handleClient(conn net.Conn, c *agent.Config) {
 				log.Warningf("read payload failed, ip:%v reason:%v size:%v", conn.RemoteAddr(), err, n)
 				return
 			}
-			playerAgent := agent.AgentMan.GetAgentByRemote(conn.RemoteAddr().String())
+			playerAgent := handler.AgentMan.GetAgentByRemote(conn.RemoteAddr().String())
 			if playerAgent == nil {
 				playerAgent = anonymousAgent
 			}
 			select {
-			case playerAgent.In <- &agent.Req{Payload: payload, Conn: conn, C: c}:
+			case playerAgent.In <- &handler.Req{Payload: payload, Conn: conn, C: c}:
 			}
 		}
 	}

@@ -1,7 +1,8 @@
-package agent
+package model
 
 import (
 	"errors"
+	"falcon-net/agent"
 	"falcon-net/msg"
 	"fmt"
 	"github.com/byebyebruce/lockstepserver/network"
@@ -39,7 +40,7 @@ type gameListener interface {
 
 type GameMsg struct {
 	Msg         *msg.Message
-	PlayerAgent *PlayerAgent
+	PlayerAgent agent.Agent
 	C           *config.Config
 }
 
@@ -58,7 +59,7 @@ type Game struct {
 }
 
 // NewGame 构造游戏
-func NewGame(id uint64, playerAgent *PlayerAgent, randomSeed int32, listener gameListener) *Game {
+func NewGame(id uint64, playerAgent agent.Agent, randomSeed int32, listener gameListener) *Game {
 	g := &Game{
 		id:         id,
 		seats:      make(map[int]uint64),
@@ -71,7 +72,7 @@ func NewGame(id uint64, playerAgent *PlayerAgent, randomSeed int32, listener gam
 	return g
 }
 
-func (g *Game) PlayerJoin(playerAgent *PlayerAgent) (int, error) {
+func (g *Game) PlayerJoin(playerAgent agent.Agent) (int, error) {
 	g.lock.Lock()
 	defer g.lock.Unlock()
 	if len(g.seats) >= MaxPlayer {
@@ -80,9 +81,9 @@ func (g *Game) PlayerJoin(playerAgent *PlayerAgent) (int, error) {
 	for i := 0; i < MaxPlayer; i++ {
 		_, exist := g.seats[i]
 		if !exist {
-			g.seats[i] = playerAgent.PlayerId
-			g.players[playerAgent.PlayerId] = &Player{Id: playerAgent.PlayerId, Idx: i, IsReady: false, IsOnline: true,
-				LoadingProgress: 0, LastHeartbeatTime: time.Now().Unix(), SendFrameCount: 0, PlayerAgent: playerAgent}
+			g.seats[i] = playerAgent.PlayerID()
+			g.players[playerAgent.PlayerID()] = &Player{Id: playerAgent.PlayerID(), Idx: i, IsReady: false, IsOnline: true,
+				LoadingProgress: 0, LastHeartbeatTime: time.Now().Unix(), SendFrameCount: 0, Agent: playerAgent}
 			return i, nil
 		}
 	}

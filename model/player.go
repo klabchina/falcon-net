@@ -1,4 +1,8 @@
-package agent
+package model
+
+import (
+	"falcon-net/agent"
+)
 
 type Player struct {
 	Id                uint64
@@ -8,5 +12,5 @@ type Player struct {
 	LoadingProgress   int32
 	LastHeartbeatTime int64
 	SendFrameCount    uint32
-	PlayerAgent       *PlayerAgent
+	Agent             agent.Agent
 }

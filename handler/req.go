@@ -1,6 +1,8 @@
-package agent
+package handler
 
-import "net"
+import (
+	"net"
+)
 
 type Req struct {
 	Payload []byte
