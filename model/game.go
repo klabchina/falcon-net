@@ -7,6 +7,7 @@ import (
 	proto2 "falcon-net/proto"
 	"fmt"
 	"github.com/golang/protobuf/proto"
+	log "github.com/sirupsen/logrus"
 	"sync"
 	"time"
 )
@@ -63,6 +64,7 @@ func NewGame(id uint64, playerAgent agent.Agent, randomSeed int32, listener game
 		players:    make(map[uint64]*Player),
 		logic:      &lockstep{frameCount: 0, frames: make(map[uint32]*frameData)},
 		startTime:  time.Now().Unix(),
+		state:      Ready,
 		randomSeed: randomSeed,
 		listener:   listener,
 	}
@@ -122,9 +124,44 @@ func (g *Game) ProcessMsg(msg *GameMsg) {
 func (g *Game) Tick(now int64) bool {
 	switch g.state {
 	case Ready:
+		delta := now - g.startTime
+		if delta < MaxReadyTime {
+			if g.checkReady() && len(g.players) == MaxPlayer {
+				g.doStart()
+				g.state = Gaming
+			}
+		} else {
+			if g.getOnlinePlayerCount() > 0 && g.getOnlinePlayerCount() == MaxPlayer {
+				g.doStart()
+				g.state = Gaming
+				log.Warnf("[game(%d)] force start game because ready state is timeout ", g.id)
+			} else {
+				g.state = Over
+				log.Warnf("[game(%d)] game over!! nobody ready", g.id)
+			}
+		}
+		return true
 	case Gaming:
+		if g.checkOver() {
+			g.state = Over
+			log.Infof("[game(%d)] game over successfully!!", g.id)
+			return true
+		}
+		if g.isTimeout() {
+			g.state = Over
+			log.Warnf("[game(%d)] game over successfully!!", g.id)
+			return true
+		}
+		g.logic.tick()
+		g.BroadcastFrameData()
+		return true
 	case Over:
+		g.doGameOver()
+		g.state = Stop
+		log.Infof("[game(%d)] do game over", g.id)
+		return true
 	case Stop:
+		return false
 	}
 	return false
 }
@@ -157,11 +194,21 @@ func (g *Game) doReady(p *Player) {
 }
 
 func (g *Game) checkReady() bool {
-	return false
+	for _, p := range g.players {
+		if !p.IsReady {
+			return false
+		}
+	}
+	return true
 }
 
 func (g *Game) doStart() {
-
+	g.Broadcast(
+		uint8(proto2.ProtoSeq_Start_S2C),
+		&proto2.StartMsg_S2C{TimeStamp: g.startTime},
+		agent.KCPChannel,
+		0,
+	)
 }
 
 func (g *Game) doGameOver() {
@@ -174,6 +221,10 @@ func (g *Game) pushInput(p *Player, msg *proto2.InputCmdMsg_C2S) bool {
 
 func (g *Game) doReconnect(p *Player) {
 
+}
+
+func (g *Game) BroadcastFrameData() {
+	g.Broadcast(uint8(proto2.ProtoSeq_Frame_S2C), &proto2.FrameMsg_S2C{}, agent.UDPChannel, 0)
 }
 
 func (g *Game) Broadcast(msgId uint8, message proto.Message, channel agent.NetChannel, exclude uint64) {
@@ -213,5 +264,4 @@ func (g *Game) checkOver() bool {
 
 func (g *Game) isTimeout() bool {
 	return g.logic.getFrameCount() > MaxGameFrame
-	return true
 }

@@ -2,6 +2,7 @@ package model
 
 import (
 	"falcon-net/agent"
+	"sync"
 )
 
 type Player struct {
@@ -13,4 +14,29 @@ type Player struct {
 	LastHeartbeatTime int64
 	SendFrameCount    uint32
 	Agent             agent.Agent
+}
+
+var PlayerMan *PlayerManager = &PlayerManager{players: make(map[uint64]*Player)}
+
+type PlayerManager struct {
+	lock    sync.RWMutex
+	players map[uint64]*Player
+}
+
+func (m *PlayerManager) GetPlayer(id uint64) *Player {
+	m.lock.RLock()
+	defer m.lock.RUnlock()
+	return m.players[id]
+}
+
+func (m *PlayerManager) SetPlayer(id uint64, player *Player) {
+	m.lock.Lock()
+	defer m.lock.Unlock()
+	m.players[id] = player
+}
+
+func (m *PlayerManager) DelPlayer(id uint64) {
+	m.lock.Lock()
+	defer m.lock.Unlock()
+	delete(m.players, id)
 }
