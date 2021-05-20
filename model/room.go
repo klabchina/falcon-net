@@ -2,6 +2,7 @@ package model
 
 import (
 	"falcon-net/agent"
+	"github.com/pkg/errors"
 	l4g "github.com/sirupsen/logrus"
 	"math/rand"
 	"sync"
@@ -18,52 +19,33 @@ const (
 // Room 战斗房间
 type Room struct {
 	wg        sync.WaitGroup
-	name      string
-	roomID    uint64
-	timeStamp int64
-	secretKey string
+	Name      string
+	RoomID    uint64
+	TimeStamp int64
+	SecretKey string
 	die       chan struct{}
 	msgQ      chan *GameMsg
-	game      *Game
+	Game      *Game
 }
 
 // NewRoom 构造
 func NewRoom(name string, playerAgent agent.Agent, randomSeed int32) *Room {
 	rand.Seed(time.Now().UnixNano())
 	r := &Room{
-		name:      name,
-		roomID:    rand.Uint64(),
+		Name:      name,
+		RoomID:    rand.Uint64(),
 		die:       make(chan struct{}),
 		msgQ:      make(chan *GameMsg, InQueueSize),
-		timeStamp: time.Now().Unix(),
-		secretKey: "test_room",
+		TimeStamp: time.Now().Unix(),
+		SecretKey: "test_room",
 	}
-	r.game = NewGame(r.roomID, playerAgent, randomSeed, r)
+	r.Game = NewGame(r.RoomID, playerAgent, randomSeed, r)
 	return r
-}
-
-// ID room ID
-func (r *Room) ID() uint64 {
-	return r.roomID
-}
-
-func (r *Room) Name() string {
-	return r.name
-}
-
-// SecretKey secret key
-func (r *Room) SecretKey() string {
-	return r.secretKey
-}
-
-// TimeStamp time stamp
-func (r *Room) TimeStamp() int64 {
-	return r.timeStamp
 }
 
 // HasPlayer 是否有这个player
 func (r *Room) HasPlayer(id uint64) bool {
-	return r.game.HashPlayer(id)
+	return r.Game.HashPlayer(id)
 }
 
 func (r *Room) OnJoinGame(id, pid uint64) {
@@ -82,8 +64,13 @@ func (r *Room) OnGameOver(id uint64) {
 	r.wg.Add(1)
 }
 
-func (r *Room) OnMessage(msg *GameMsg) {
-	r.msgQ <- msg
+func (r *Room) OnMessage(msg *GameMsg) error {
+	select {
+	case <-r.die:
+		return errors.New("room is closed")
+	case r.msgQ <- msg:
+		return nil
+	}
 }
 
 // Run 主循环
@@ -91,36 +78,36 @@ func (r *Room) Run() {
 	r.wg.Add(1)
 	defer r.wg.Done()
 	defer func() {
-		r.game.Cleanup()
-		l4g.Warnf("[room(%d)] quit! total time=[%d]", r.roomID, time.Now().Unix()-r.timeStamp)
+		r.Game.Cleanup()
+		l4g.Warnf("[room(%d)] quit! total time=[%d]", r.RoomID, time.Now().Unix()-r.TimeStamp)
 	}()
 	//心跳
 	tickerTick := time.NewTicker(TickTimer)
 	defer tickerTick.Stop()
 	//超时timer
 	timeoutTimer := time.NewTimer(TimeoutTime)
-	l4g.Infof("[room(%d)] running...", r.roomID)
+	l4g.Infof("[room(%d)] running...", r.RoomID)
 LOOP:
 	for {
 		select {
 		case msg4Game := <-r.msgQ:
-			r.game.ProcessMsg(msg4Game)
+			r.Game.ProcessMsg(msg4Game)
 		case <-tickerTick.C:
-			if !r.game.Tick(time.Now().Unix()) {
-				l4g.Infof("[room(%d)] tick over", r.roomID)
+			if !r.Game.Tick(time.Now().Unix()) {
+				l4g.Infof("[room(%d)] tick over", r.RoomID)
 				//用来标起退出for循环，不标记的话，则退出case
 				break LOOP
 			}
 		case <-r.die:
-			l4g.Errorf("[room(%d)] force exit", r.roomID)
+			l4g.Errorf("[room(%d)] force exit", r.RoomID)
 			return
 		case <-timeoutTimer.C:
-			l4g.Errorf("[room(%d)] time out", r.roomID)
+			l4g.Errorf("[room(%d)] time out", r.RoomID)
 			return
 		}
 	}
-	r.game.Close()
-	l4g.Infof("[room(%d)] quiting...", r.roomID)
+	r.Game.Close()
+	l4g.Infof("[room(%d)] quiting...", r.RoomID)
 	waitMoment := time.NewTimer(time.Second * 3)
 	<-waitMoment.C
 }

@@ -4,11 +4,9 @@ import (
 	"errors"
 	"falcon-net/agent"
 	"falcon-net/msg"
+	proto2 "falcon-net/proto"
 	"fmt"
-	"github.com/byebyebruce/lockstepserver/network"
-	"github.com/byebyebruce/lockstepserver/pb"
-	"github.com/byebyebruce/lockstepserver/protocol"
-	"honnef.co/go/tools/config"
+	"github.com/golang/protobuf/proto"
 	"sync"
 	"time"
 )
@@ -41,11 +39,11 @@ type gameListener interface {
 type GameMsg struct {
 	Msg         *msg.Message
 	PlayerAgent agent.Agent
-	C           *config.Config
 }
 
 // Game 一局游戏
 type Game struct {
+	lock       sync.Mutex //游戏同步锁
 	id         uint64
 	startTime  int64
 	randomSeed int32
@@ -55,7 +53,6 @@ type Game struct {
 	logic      *lockstep
 	frameCount uint32
 	listener   gameListener
-	lock       sync.Mutex //游戏同步锁
 }
 
 // NewGame 构造游戏
@@ -112,11 +109,32 @@ func (g *Game) LeaveGame(id uint64) bool {
 
 // ProcessMsg 处理消息
 func (g *Game) ProcessMsg(msg *GameMsg) {
+	switch proto2.ProtoSeq(msg.Msg.MsgId) {
+	case proto2.ProtoSeq_JoinRoom_C2S:
+	case proto2.ProtoSeq_LeaveRoom_C2S:
+	case proto2.ProtoSeq_Ready_C2S:
+	case proto2.ProtoSeq_Input_C2S:
+	case proto2.ProtoSeq_SyncFrame_C2S:
+	}
 }
 
 // Tick 主逻辑
 func (g *Game) Tick(now int64) bool {
+	switch g.state {
+	case Ready:
+	case Gaming:
+	case Over:
+	case Stop:
+	}
 	return false
+}
+
+func (g *Game) GetPlayers() map[uint64]*Player {
+	return g.players
+}
+
+func (g *Game) GetRandSeed() int32 {
+	return g.randomSeed
 }
 
 // Result 战斗结果
@@ -124,10 +142,9 @@ func (g *Game) Result() map[uint64]uint64 {
 	return nil
 }
 
-// Close 关闭游戏
+// Close 关闭游戏，发送关闭游戏的消息
 func (g *Game) Close() {
-	msg := protocol.NewPacket(uint8(pb.ID_MSG_Close), nil)
-	g.broadcast(msg)
+
 }
 
 // Cleanup 清理游戏
@@ -151,7 +168,7 @@ func (g *Game) doGameOver() {
 
 }
 
-func (g *Game) pushInput(p *Player, msg *pb.C2S_InputMsg) bool {
+func (g *Game) pushInput(p *Player, msg *proto2.InputCmdMsg_C2S) bool {
 	return false
 }
 
@@ -159,27 +176,35 @@ func (g *Game) doReconnect(p *Player) {
 
 }
 
-func (g *Game) broadcastFrameData() {
-
-}
-
-func (g *Game) broadcast(msg network.Packet) {
-}
-
-func (g *Game) broadcastExclude(msg network.Packet, id uint64) {
-}
-
-func (g *Game) getPlayer(id uint64) *Player {
-	return g.players[id]
+func (g *Game) Broadcast(msgId uint8, message proto.Message, channel agent.NetChannel, exclude uint64) {
+	g.lock.Lock()
+	defer g.lock.Unlock()
+	//遍历所有用户
+	for _, v := range g.players {
+		if v.IsOnline && v.Agent != nil {
+			if exclude == 0 || exclude != v.Agent.PlayerID() {
+				v.Agent.WriteMsg(msgId, message, channel)
+			}
+		}
+	}
 }
 
 func (g *Game) getPlayerCount() int {
-
+	g.lock.Lock()
+	defer g.lock.Unlock()
 	return len(g.players)
 }
 
 func (g *Game) getOnlinePlayerCount() int {
-	return 0
+	g.lock.Lock()
+	defer g.lock.Unlock()
+	count := 0
+	for _, v := range g.players {
+		if v.IsOnline && v.Agent != nil {
+			count++
+		}
+	}
+	return count
 }
 
 func (g *Game) checkOver() bool {

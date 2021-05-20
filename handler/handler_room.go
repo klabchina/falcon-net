@@ -1,1 +1,30 @@
 package handler
+
+import (
+	"falcon-net/agent"
+	"falcon-net/model"
+	proto2 "falcon-net/proto"
+	"github.com/golang/protobuf/proto"
+	"math/rand"
+)
+
+func createRoomHandler(msgId uint8, msg proto.Message, req *Req, agent agent.Agent) error {
+	createRoomMsg := msg.(*proto2.CreateRoomMsg_C2S)
+	r, err := model.RoomMan.CreateRoom(createRoomMsg.Name, agent, rand.Int31())
+	if err != nil {
+		return agent.WriteMsgByReqConn(uint8(proto2.ProtoSeq_CreateRoom_S2C),
+			&proto2.CreateRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL}, req.Conn)
+	}
+	return agent.WriteMsgByReqConn(uint8(proto2.ProtoSeq_CreateRoom_S2C),
+		&proto2.CreateRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, Room: createRoomDTO(r)}, req.Conn)
+}
+
+func joinRoomHandler(msgId uint8, msg proto.Message, req *Req, agent agent.Agent) error {
+	joinRoomMsg := msg.(*proto2.JoinRoomMsg_C2S)
+	return model.RoomMan.RouteRoomMsg(joinRoomMsg.Name, 0, msgId, msg, agent)
+}
+
+func leaveRoomHandler(msgId uint8, msg proto.Message, req *Req, agent agent.Agent) error {
+	leaveRoomMsg := msg.(*proto2.LeaveRoomC2S)
+	return model.RoomMan.RouteRoomMsg("", leaveRoomMsg.RoomId, msgId, leaveRoomMsg, agent)
+}

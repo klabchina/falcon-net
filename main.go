@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/binary"
 	"falcon-net/handler"
+	"falcon-net/model"
 	"falcon-net/msg"
 	rawudp "falcon-net/raw-udp"
 	"falcon-net/utils"
@@ -195,9 +196,10 @@ func main() {
 				DataShard:    c.Int("datashard"),
 				ParityShard:  c.Int("parityshard"),
 			}
-			handler.InitAgentMan()
+			model.InitRoomManager()
 			msg.InitMessageCoder()
 			handler.InitHandlers()
+			handler.InitAgentMan()
 			go sigHandler()
 			go tcpServer(config)
 			go kcpServer(config)

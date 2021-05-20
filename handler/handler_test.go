@@ -8,14 +8,14 @@ import (
 
 func TestRegisterHandler(t *testing.T) {
 	InitHandlers()
-	handler := GetHandler(uint8(proto2.ProtoSeq_Connect_C2S))
+	handler := getHandler(uint8(proto2.ProtoSeq_Connect_C2S))
 	assert.NotNil(t, handler)
-	handler = GetHandler(uint8(proto2.ProtoSeq_BEGIN))
+	handler = getHandler(uint8(proto2.ProtoSeq_BEGIN))
 	assert.Nil(t, handler)
 }
 
 func TestGetHandler(t *testing.T) {
 	InitHandlers()
-	handler := GetHandler(uint8(proto2.ProtoSeq_Connect_C2S))
+	handler := getHandler(uint8(proto2.ProtoSeq_Connect_C2S))
 	assert.NotNil(t, handler)
 }

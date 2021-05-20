@@ -2,7 +2,10 @@ package model
 
 import (
 	"falcon-net/agent"
+	"falcon-net/msg"
 	"fmt"
+	"github.com/golang/protobuf/proto"
+	log "github.com/sirupsen/logrus"
 	"sync"
 )
 
@@ -37,18 +40,41 @@ func (m *RoomManager) CreateRoom(name string, playerAgent agent.Agent, randomSee
 		return nil, fmt.Errorf("room id[%d] exists", id)
 	}
 	r = NewRoom(name, playerAgent, randomSeed)
-	m.room[r.ID()] = r
-	m.nameDict[r.Name()] = r.ID()
+	m.room[r.RoomID] = r
+	m.nameDict[r.Name] = r.RoomID
 	go func() {
 		defer func() {
 			m.rw.Lock()
-			delete(m.room, r.ID())
-			delete(m.nameDict, r.Name())
+			delete(m.room, r.RoomID)
+			delete(m.nameDict, r.Name)
 			m.rw.Unlock()
 		}()
 		r.Run()
 	}()
 	return r, nil
+}
+
+func (m *RoomManager) RouteRoomMsg(name string, roomId uint64, msgId uint8, pbMsg proto.Message,
+	playerAgent agent.Agent) error {
+	m.rw.RLock()
+	defer m.rw.RUnlock()
+	var room *Room
+	if name != "" {
+		room = m.GetRoomByName(name)
+	}
+	if room == nil && roomId != 0 {
+		room = m.GetRoom(roomId)
+	}
+	r := m.GetRoom(roomId)
+	if r == nil {
+		log.Errorf("room is not exist, room id:%d", roomId)
+		return fmt.Errorf("room is not exist, room id:%d", roomId)
+	}
+	gameMsg := GameMsg{
+		Msg:         &msg.Message{MsgId: msgId, PbMsg: pbMsg},
+		PlayerAgent: playerAgent,
+	}
+	return r.OnMessage(&gameMsg)
 }
 
 // GetRoom 获得房间

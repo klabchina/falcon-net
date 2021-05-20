@@ -57,7 +57,7 @@ func (a *PlayerAgent) handleReq(req *Req) error {
 		log.Errorf("decode request message failed")
 		return err
 	}
-	handler := GetHandler(message.MsgId)
+	handler := getHandler(message.MsgId)
 	if handler == nil {
 		log.Errorf("msg id:%d has not corresponding handler", message.MsgId)
 		return fmt.Errorf("msg id:%d has not corresponding handler", message.MsgId)
