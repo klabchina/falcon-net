@@ -15,6 +15,7 @@ enum ProtoSeq {
     Heartbeat_S2C = 4;
     JoinRoom_C2S = 5; //进入
     JoinRoom_S2C = 6;
+    OnJoinRoom_S2C = 254;
     Progress_C2S = 7; //进度
     Progress_S2C = 8;
     Ready_C2S = 9; //准备
@@ -74,6 +75,11 @@ message JoinRoomMsg_C2S {
 message JoinRoomMsg_S2C {
     ErrorCode errorCode = 1; //错误码
     RoomDTO room = 2;
+}
+
+message OnJoinRoomMsg_S2C {
+    ErrorCode errorCode = 1; //错误码
+    PlayerDTO player = 2;
 }
 
 message LeaveRoomC2S {

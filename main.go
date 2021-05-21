@@ -320,6 +320,10 @@ func handleClient(conn net.Conn, c *handler.Config) {
 	if isRawUDP {
 		// is raw udp session
 		for {
+			// solve dead link problem:
+			// physical disconnection without any communcation between client and server
+			// will cause the read to block FOREVER, so a timeout is a rescue.
+			conn.SetReadDeadline(time.Now().Add(time.Second * 120))
 			// raw udp，不做任何可靠性处理，由上层应用处理消息丢失
 			packet := make([]byte, readBuffer)
 			n, err := conn.Read(packet)
@@ -341,6 +345,7 @@ func handleClient(conn net.Conn, c *handler.Config) {
 		// for reading the 2-Byte header
 		header := make([]byte, 2)
 		for {
+			conn.SetReadDeadline(time.Now().Add(time.Second * 120))
 			// read 2B header read payload failed
 			n, err := io.ReadFull(conn, header)
 			if err != nil {

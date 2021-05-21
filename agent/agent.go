@@ -15,6 +15,7 @@ const (
 
 type Agent interface {
 	PlayerID() uint64
+	SetPlayerID(id uint64)
 	WriteMsg(msgId uint8, msg proto.Message, channel NetChannel) error
 	WriteMsgByReqConn(msgId uint8, msg proto.Message, conn net.Conn) error
 	Close() error

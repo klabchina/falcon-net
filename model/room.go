@@ -86,6 +86,7 @@ func (r *Room) Run() {
 	defer tickerTick.Stop()
 	//超时timer
 	timeoutTimer := time.NewTimer(TimeoutTime)
+	defer timeoutTimer.Stop()
 	l4g.Infof("[room(%d)] running...", r.RoomID)
 LOOP:
 	for {

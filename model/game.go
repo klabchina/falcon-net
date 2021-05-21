@@ -97,23 +97,47 @@ func (g *Game) HashPlayer(playerId uint64) bool {
 }
 
 // LeaveGame 离开游戏
-func (g *Game) LeaveGame(id uint64) bool {
+func (g *Game) LeaveGame(id uint64) (uint64, bool) {
 	g.lock.Lock()
 	defer g.lock.Unlock()
 	p, ok := g.players[id]
 	if !ok {
-		return false
+		return 0, false
 	}
 	delete(g.players, id)
 	delete(g.seats, p.Idx)
-	return true
+	return p.Id, true
 }
 
 // ProcessMsg 处理消息
 func (g *Game) ProcessMsg(msg *GameMsg) {
 	switch proto2.ProtoSeq(msg.Msg.MsgId) {
 	case proto2.ProtoSeq_JoinRoom_C2S:
+		seat, err := g.PlayerJoin(msg.PlayerAgent)
+		if err != nil {
+			msg.PlayerAgent.WriteMsg(uint8(proto2.ProtoSeq_JoinRoom_S2C), &proto2.JoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL}, agent.TCPChannel)
+		} else {
+			msg.PlayerAgent.WriteMsg(uint8(proto2.ProtoSeq_JoinRoom_S2C),
+				&proto2.JoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok,
+					Room: CreateRoomDTO(g.listener.(*Room))},
+				agent.TCPChannel,
+			)
+			player := g.GetPlayerBySeat(seat)
+			playerDTO := &proto2.PlayerDTO{PlayerId: player.Id, Process: player.LoadingProgress,
+				SeatIndex: int32(player.Idx), IsReady: player.IsReady}
+			g.Broadcast(uint8(proto2.ProtoSeq_OnJoinRoom_S2C),
+				&proto2.OnJoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, Player: playerDTO},
+				agent.TCPChannel,
+				msg.PlayerAgent.PlayerID(),
+			)
+		}
 	case proto2.ProtoSeq_LeaveRoom_C2S:
+		playerId, left := g.LeaveGame(msg.PlayerAgent.PlayerID())
+		if left {
+			g.Broadcast(uint8(proto2.ProtoSeq_LeaveRoom_S2C), &proto2.LeaveRoomS2C{ErrorCode: proto2.ErrorCode_ERR_Ok, PlayerId: playerId}, agent.TCPChannel, 0)
+		} else {
+			msg.PlayerAgent.WriteMsg(uint8(proto2.ProtoSeq_LeaveRoom_S2C), &proto2.LeaveRoomS2C{ErrorCode: proto2.ErrorCode_ERR_FAIL, PlayerId: 0}, agent.TCPChannel)
+		}
 	case proto2.ProtoSeq_Ready_C2S:
 	case proto2.ProtoSeq_Input_C2S:
 	case proto2.ProtoSeq_SyncFrame_C2S:
@@ -264,4 +288,25 @@ func (g *Game) checkOver() bool {
 
 func (g *Game) isTimeout() bool {
 	return g.logic.getFrameCount() > MaxGameFrame
+}
+
+func (g *Game) GetPlayerBySeat(seat int) *Player {
+	id := g.seats[seat]
+	if id != 0 {
+		return g.players[id]
+	}
+	return nil
+}
+
+func CreateRoomDTO(r *Room) *proto2.RoomDTO {
+	roomDTO := &proto2.RoomDTO{}
+	roomDTO.Id = r.RoomID
+	roomDTO.Name = r.Name
+	roomDTO.RandomSeed = r.Game.GetRandSeed()
+	roomDTO.MaxPlayer = MaxPlayer
+	for _, player := range r.Game.GetPlayers() {
+		playerDTO := &proto2.PlayerDTO{PlayerId: player.Id, Process: player.LoadingProgress, SeatIndex: int32(player.Idx), IsReady: player.IsReady}
+		roomDTO.Players = append(roomDTO.Players, playerDTO)
+	}
+	return roomDTO
 }

@@ -98,6 +98,10 @@ func (a *PlayerAgent) PlayerID() uint64 {
 	return a.PlayerId
 }
 
+func (a *PlayerAgent) SetPlayerID(id uint64) {
+	a.PlayerId = id
+}
+
 func (a *PlayerAgent) Close() error {
 	var once bool
 	a.DieOnce.Do(func() {
