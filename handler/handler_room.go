@@ -16,7 +16,7 @@ func createRoomHandler(msgId uint8, msg proto.Message, req *Req, agent agent.Age
 			&proto2.CreateRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL}, req.Conn)
 	}
 	return agent.WriteMsgByReqConn(uint8(proto2.ProtoSeq_CreateRoom_S2C),
-		&proto2.CreateRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, Room: createRoomDTO(r)}, req.Conn)
+		&proto2.CreateRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, Room: model.CreateRoomDTO(r)}, req.Conn)
 }
 
 func joinRoomHandler(msgId uint8, msg proto.Message, req *Req, agent agent.Agent) error {

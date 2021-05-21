@@ -27,7 +27,7 @@ const (
 	MaxGameFrame         uint32 = 30*60*3 + 100 //每局最大帧数
 	kMaxFrameDataPerMsg         = 3             //每个消息包最多包含多少个帧数据
 	kBadNetworkThreshold        = 2             //这个时间段没有收到心跳包认为他网络很差，不再持续给发包(网络层的读写时间设置的比较长，客户端要求的方案)
-	MaxPlayer                   = 6             //游戏最多人数
+	MaxPlayer                   = 1             //游戏最多人数
 )
 
 type gameListener interface {
@@ -51,7 +51,6 @@ type Game struct {
 	state      GameState
 	seats      map[int]uint64
 	players    map[uint64]*Player
-	logic      *lockstep
 	frameCount uint32
 	listener   gameListener
 }
@@ -62,7 +61,6 @@ func NewGame(id uint64, playerAgent agent.Agent, randomSeed int32, listener game
 		id:         id,
 		seats:      make(map[int]uint64),
 		players:    make(map[uint64]*Player),
-		logic:      &lockstep{frameCount: 0, frames: make(map[uint32]*frameData)},
 		startTime:  time.Now().Unix(),
 		state:      Ready,
 		randomSeed: randomSeed,
@@ -134,9 +132,17 @@ func (g *Game) ProcessMsg(msg *GameMsg) {
 	case proto2.ProtoSeq_LeaveRoom_C2S:
 		playerId, left := g.LeaveGame(msg.PlayerAgent.PlayerID())
 		if left {
-			g.Broadcast(uint8(proto2.ProtoSeq_LeaveRoom_S2C), &proto2.LeaveRoomS2C{ErrorCode: proto2.ErrorCode_ERR_Ok, PlayerId: playerId}, agent.TCPChannel, 0)
+			g.Broadcast(uint8(proto2.ProtoSeq_LeaveRoom_S2C),
+				&proto2.LeaveRoomS2C{ErrorCode: proto2.ErrorCode_ERR_Ok, PlayerId: playerId},
+				agent.TCPChannel,
+				0,
+			)
+			msg.PlayerAgent.WriteMsg(uint8(proto2.ProtoSeq_LeaveRoom_S2C),
+				&proto2.LeaveRoomS2C{ErrorCode: proto2.ErrorCode_ERR_Ok, PlayerId: 0},
+				agent.TCPChannel,
+			)
 		} else {
-			msg.PlayerAgent.WriteMsg(uint8(proto2.ProtoSeq_LeaveRoom_S2C), &proto2.LeaveRoomS2C{ErrorCode: proto2.ErrorCode_ERR_FAIL, PlayerId: 0}, agent.TCPChannel)
+			log.Errorf("leave room failed")
 		}
 	case proto2.ProtoSeq_Ready_C2S:
 	case proto2.ProtoSeq_Input_C2S:
@@ -176,7 +182,6 @@ func (g *Game) Tick(now int64) bool {
 			log.Warnf("[game(%d)] game over successfully!!", g.id)
 			return true
 		}
-		g.logic.tick()
 		g.BroadcastFrameData()
 		return true
 	case Over:
@@ -287,7 +292,7 @@ func (g *Game) checkOver() bool {
 }
 
 func (g *Game) isTimeout() bool {
-	return g.logic.getFrameCount() > MaxGameFrame
+	return false
 }
 
 func (g *Game) GetPlayerBySeat(seat int) *Player {

@@ -345,7 +345,7 @@ func handleClient(conn net.Conn, c *handler.Config) {
 		// for reading the 2-Byte header
 		header := make([]byte, 2)
 		for {
-			conn.SetReadDeadline(time.Now().Add(time.Second * 120))
+			conn.SetReadDeadline(time.Now().Add(time.Second * 90))
 			// read 2B header read payload failed
 			n, err := io.ReadFull(conn, header)
 			if err != nil {

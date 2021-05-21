@@ -6,6 +6,7 @@ import (
 	raw_udp "falcon-net/raw-udp"
 	"github.com/golang/protobuf/proto"
 	"github.com/pkg/errors"
+	log "github.com/sirupsen/logrus"
 	"github.com/xtaci/kcp-go"
 	"net"
 )
@@ -30,13 +31,14 @@ func connectHandler(msgId uint8, msg proto.Message, req *Req, agent agent.Agent)
 			err = errors.New("tcp agent is not exist,when binding raw udp channel")
 		}
 	case *net.TCPConn:
-		playerAgent := agent.(*PlayerAgent)
+		playerAgent = agent.(*PlayerAgent)
 		playerAgent.PlayerId = connectC2S.PlayerId
 		playerAgent.TcpConn = req.Conn
 	default:
 		err = errors.New("unknown communication channel")
 	}
 	if err != nil {
+		log.Error(err)
 		return agent.WriteMsgByReqConn(
 			uint8(proto2.ProtoSeq_Connect_S2C),
 			&proto2.ConnectMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL},
