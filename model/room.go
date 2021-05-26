@@ -1,7 +1,7 @@
 package model
 
 import (
-	"falcon-net/agent"
+	"falcon-net/sess"
 	"github.com/pkg/errors"
 	l4g "github.com/sirupsen/logrus"
 	"math/rand"
@@ -29,7 +29,7 @@ type Room struct {
 }
 
 // NewRoom 构造
-func NewRoom(name string, playerAgent agent.Agent, randomSeed int32) *Room {
+func NewRoom(name string, playerAgent sess.FalconSession, randomSeed int32) *Room {
 	rand.Seed(time.Now().UnixNano())
 	r := &Room{
 		Name:      name,

@@ -6,6 +6,7 @@ import (
 	"falcon-net/model"
 	"falcon-net/msg"
 	rawudp "falcon-net/raw-udp"
+	"falcon-net/sess"
 	"falcon-net/utils"
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
@@ -175,7 +176,7 @@ func main() {
 
 			}
 			//setup net param
-			config := &handler.Config{
+			config := &sess.Config{
 				Listen:       c.String("listen"),
 				RawUdpListen: c.String("raw-udp-listen"),
 				ReadDeadline: c.Duration("read-deadline"),
@@ -215,7 +216,7 @@ func main() {
 	}
 }
 
-func tcpServer(c *handler.Config) {
+func tcpServer(c *sess.Config) {
 	// resolve address & start listening
 	tcpAddr, err := net.ResolveTCPAddr("tcp4", c.Listen)
 	checkError(err)
@@ -230,15 +231,15 @@ func tcpServer(c *handler.Config) {
 		}
 		if c.SockBuf > 0 {
 			// set socket read buffer
-			conn.SetReadBuffer(c.SockBuf)
+			_ = conn.SetReadBuffer(c.SockBuf)
 			// set socket write buffer
-			conn.SetWriteBuffer(c.SockBuf)
+			_ = conn.SetWriteBuffer(c.SockBuf)
 		}
 		go handleClient(conn, c)
 	}
 }
 
-func kcpServer(c *handler.Config) {
+func kcpServer(c *sess.Config) {
 	var lis *kcp.Listener
 	if c.Fec {
 		l, err := kcp.ListenWithOptions(c.Listen, nil, c.DataShard, c.ParityShard)
@@ -276,7 +277,7 @@ func kcpServer(c *handler.Config) {
 	}
 }
 
-func rawUdpServer(c *handler.Config) {
+func rawUdpServer(c *sess.Config) {
 	l, err := rawudp.ListenWithOptions(c.RawUdpListen)
 	if err != nil {
 		checkError(err)
@@ -303,17 +304,13 @@ func checkError(err error) {
 // the goroutine is used for reading incoming PACKETS
 // each packet is defined as :
 // | 2B size | 1B msgID |     DATA       |
-func handleClient(conn net.Conn, c *handler.Config) {
+func handleClient(conn net.Conn, c *sess.Config) {
 	defer utils.PrintPanicStack()
-	die := make(chan struct{})
-	defer func() {
-		close(die)
-	}()
 	// anonymous agent
-	anonymousAgent := &handler.PlayerAgent{}
-	anonymousAgent.Die = die
-	anonymousAgent.In = make(chan *handler.Req)
-	anonymousAgent.Anonymous = true
+	anonymousAgent := handler.NewAgent()
+	defer func() {
+		_ = anonymousAgent.Close()
+	}()
 	// run agent logic
 	go anonymousAgent.Run()
 	_, isRawUDP := conn.(*rawudp.RawUDPSession)
@@ -323,7 +320,7 @@ func handleClient(conn net.Conn, c *handler.Config) {
 			// solve dead link problem:
 			// physical disconnection without any communcation between client and server
 			// will cause the read to block FOREVER, so a timeout is a rescue.
-			conn.SetReadDeadline(time.Now().Add(time.Second * 120))
+			_ = conn.SetReadDeadline(time.Now().Add(time.Second * 120))
 			// raw udp，不做任何可靠性处理，由上层应用处理消息丢失
 			packet := make([]byte, readBuffer)
 			n, err := conn.Read(packet)
@@ -336,8 +333,9 @@ func handleClient(conn net.Conn, c *handler.Config) {
 			if playerAgent == nil {
 				playerAgent = anonymousAgent
 			}
-			select {
-			case playerAgent.In <- &handler.Req{Payload: payload, Conn: conn, C: c}:
+			err = playerAgent.OnReq(&sess.Req{Payload: payload, Conn: conn, C: c})
+			if err != nil {
+				return
 			}
 		}
 	} else {
@@ -345,7 +343,7 @@ func handleClient(conn net.Conn, c *handler.Config) {
 		// for reading the 2-Byte header
 		header := make([]byte, 2)
 		for {
-			conn.SetReadDeadline(time.Now().Add(time.Second * 90))
+			_ = conn.SetReadDeadline(time.Now().Add(time.Second * 90))
 			// read 2B header read payload failed
 			n, err := io.ReadFull(conn, header)
 			if err != nil {
@@ -364,8 +362,9 @@ func handleClient(conn net.Conn, c *handler.Config) {
 			if playerAgent == nil {
 				playerAgent = anonymousAgent
 			}
-			select {
-			case playerAgent.In <- &handler.Req{Payload: payload, Conn: conn, C: c}:
+			err = playerAgent.OnReq(&sess.Req{Payload: payload, Conn: conn, C: c})
+			if err != nil {
+				return
 			}
 		}
 	}

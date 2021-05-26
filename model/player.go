@@ -1,7 +1,7 @@
 package model
 
 import (
-	"falcon-net/agent"
+	"falcon-net/sess"
 	"sync"
 )
 
@@ -13,7 +13,7 @@ type Player struct {
 	LoadingProgress   int32
 	LastHeartbeatTime int64
 	SendFrameCount    uint32
-	Agent             agent.Agent
+	Agent             sess.FalconSession
 }
 
 var PlayerMan *PlayerManager = &PlayerManager{players: make(map[uint64]*Player)}

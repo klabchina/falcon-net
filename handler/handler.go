@@ -1,13 +1,13 @@
 package handler
 
 import (
-	"falcon-net/agent"
 	proto2 "falcon-net/proto"
+	"falcon-net/sess"
 	"github.com/golang/protobuf/proto"
 	"sync"
 )
 
-type handlerFunc func(uint8, proto.Message, *Req, agent.Agent) error
+type handlerFunc func(uint8, proto.Message, *sess.Req, sess.FalconSession) error
 
 var handlerMap map[uint8]handlerFunc
 var lock sync.RWMutex

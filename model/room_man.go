@@ -1,8 +1,8 @@
 package model
 
 import (
-	"falcon-net/agent"
 	"falcon-net/msg"
+	"falcon-net/sess"
 	"fmt"
 	"github.com/golang/protobuf/proto"
 	log "github.com/sirupsen/logrus"
@@ -28,7 +28,7 @@ func InitRoomManager() {
 }
 
 // CreateRoom 创建房间
-func (m *RoomManager) CreateRoom(name string, playerAgent agent.Agent, randomSeed int32) (*Room, error) {
+func (m *RoomManager) CreateRoom(name string, playerAgent sess.FalconSession, randomSeed int32) (*Room, error) {
 	m.rw.Lock()
 	defer m.rw.Unlock()
 	id, ok := m.nameDict[name]
@@ -56,7 +56,7 @@ func (m *RoomManager) CreateRoom(name string, playerAgent agent.Agent, randomSee
 }
 
 func (m *RoomManager) RouteRoomMsg(name string, roomId uint64, msgId uint8, pbMsg proto.Message,
-	playerAgent agent.Agent) error {
+	playerAgent sess.FalconSession) error {
 	m.rw.RLock()
 	defer m.rw.RUnlock()
 	var room *Room

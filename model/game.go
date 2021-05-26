@@ -2,9 +2,9 @@ package model
 
 import (
 	"errors"
-	"falcon-net/agent"
 	"falcon-net/msg"
 	proto2 "falcon-net/proto"
+	"falcon-net/sess"
 	"fmt"
 	"github.com/golang/protobuf/proto"
 	log "github.com/sirupsen/logrus"
@@ -39,7 +39,7 @@ type gameListener interface {
 
 type GameMsg struct {
 	Msg         *msg.Message
-	PlayerAgent agent.Agent
+	PlayerAgent sess.FalconSession
 }
 
 // Game 一局游戏
@@ -56,7 +56,7 @@ type Game struct {
 }
 
 // NewGame 构造游戏
-func NewGame(id uint64, playerAgent agent.Agent, randomSeed int32, listener gameListener) *Game {
+func NewGame(id uint64, playerAgent sess.FalconSession, randomSeed int32, listener gameListener) *Game {
 	g := &Game{
 		id:         id,
 		seats:      make(map[int]uint64),
@@ -69,7 +69,7 @@ func NewGame(id uint64, playerAgent agent.Agent, randomSeed int32, listener game
 	return g
 }
 
-func (g *Game) PlayerJoin(playerAgent agent.Agent) (int, error) {
+func (g *Game) PlayerJoin(playerAgent sess.FalconSession) (int, error) {
 	g.lock.Lock()
 	defer g.lock.Unlock()
 	if len(g.seats) >= MaxPlayer {
@@ -113,19 +113,22 @@ func (g *Game) ProcessMsg(msg *GameMsg) {
 	case proto2.ProtoSeq_JoinRoom_C2S:
 		seat, err := g.PlayerJoin(msg.PlayerAgent)
 		if err != nil {
-			msg.PlayerAgent.WriteMsg(uint8(proto2.ProtoSeq_JoinRoom_S2C), &proto2.JoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL}, agent.TCPChannel)
+			msg.PlayerAgent.WriteMsg(uint8(proto2.ProtoSeq_JoinRoom_S2C),
+				&proto2.JoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL},
+				sess.TCPChannel,
+			)
 		} else {
 			msg.PlayerAgent.WriteMsg(uint8(proto2.ProtoSeq_JoinRoom_S2C),
 				&proto2.JoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok,
 					Room: CreateRoomDTO(g.listener.(*Room))},
-				agent.TCPChannel,
+				sess.TCPChannel,
 			)
 			player := g.GetPlayerBySeat(seat)
 			playerDTO := &proto2.PlayerDTO{PlayerId: player.Id, Process: player.LoadingProgress,
 				SeatIndex: int32(player.Idx), IsReady: player.IsReady}
 			g.Broadcast(uint8(proto2.ProtoSeq_OnJoinRoom_S2C),
 				&proto2.OnJoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, Player: playerDTO},
-				agent.TCPChannel,
+				sess.TCPChannel,
 				msg.PlayerAgent.PlayerID(),
 			)
 		}
@@ -134,12 +137,12 @@ func (g *Game) ProcessMsg(msg *GameMsg) {
 		if left {
 			g.Broadcast(uint8(proto2.ProtoSeq_LeaveRoom_S2C),
 				&proto2.LeaveRoomS2C{ErrorCode: proto2.ErrorCode_ERR_Ok, PlayerId: playerId},
-				agent.TCPChannel,
+				sess.TCPChannel,
 				0,
 			)
 			msg.PlayerAgent.WriteMsg(uint8(proto2.ProtoSeq_LeaveRoom_S2C),
 				&proto2.LeaveRoomS2C{ErrorCode: proto2.ErrorCode_ERR_Ok, PlayerId: 0},
-				agent.TCPChannel,
+				sess.TCPChannel,
 			)
 		} else {
 			log.Errorf("leave room failed")
@@ -235,7 +238,7 @@ func (g *Game) doStart() {
 	g.Broadcast(
 		uint8(proto2.ProtoSeq_Start_S2C),
 		&proto2.StartMsg_S2C{TimeStamp: g.startTime},
-		agent.KCPChannel,
+		sess.KCPChannel,
 		0,
 	)
 }
@@ -253,10 +256,10 @@ func (g *Game) doReconnect(p *Player) {
 }
 
 func (g *Game) BroadcastFrameData() {
-	g.Broadcast(uint8(proto2.ProtoSeq_Frame_S2C), &proto2.FrameMsg_S2C{}, agent.UDPChannel, 0)
+	g.Broadcast(uint8(proto2.ProtoSeq_Frame_S2C), &proto2.FrameMsg_S2C{}, sess.UDPChannel, 0)
 }
 
-func (g *Game) Broadcast(msgId uint8, message proto.Message, channel agent.NetChannel, exclude uint64) {
+func (g *Game) Broadcast(msgId uint8, message proto.Message, channel sess.NetChannel, exclude uint64) {
 	g.lock.Lock()
 	defer g.lock.Unlock()
 	//遍历所有用户

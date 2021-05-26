@@ -1,83 +1,124 @@
 package handler
 
 import (
-	"errors"
-	"falcon-net/agent"
 	"falcon-net/msg"
+	"falcon-net/sess"
 	"fmt"
 	"github.com/golang/protobuf/proto"
+	"github.com/hashicorp/go-multierror"
+	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
+	"io"
 	"net"
 	"sync"
 )
 
+const (
+	AttrPlayerId = "playerID"
+)
+
 type AgentManage struct {
-	agents map[uint64]*PlayerAgent
+	agents map[uint64]sess.FalconSession
 	conns  map[string]uint64
 	lock   sync.Mutex
 }
 
 var AgentMan *AgentManage
 
-type PlayerAgent struct {
-	PlayerId  uint64
-	Die       chan struct{}
-	DieOnce   sync.Once
-	In        chan *Req
-	TcpConn   net.Conn
-	KcpConn   net.Conn
-	UdpConn   net.Conn
-	CurConn   net.Conn
-	Anonymous bool
+type FalconAgent struct {
+	lock       sync.RWMutex
+	attributes map[string]interface{}
+	die        chan struct{}
+	dieOnce    sync.Once
+	in         chan *sess.Req
+	connMap    map[sess.NetChannel]net.Conn
 }
 
-func (a *PlayerAgent) Run() {
-	defer func() {
-		a.Close()
-	}()
+func (a *FalconAgent) PlayerID() uint64 {
+	a.lock.RLock()
+	defer a.lock.RUnlock()
+	if value, ok := a.attributes[AttrPlayerId]; ok {
+		return value.(uint64)
+	}
+	return 0
+}
+
+func (a *FalconAgent) Close() error {
+	var once bool
+	a.dieOnce.Do(func() {
+		//for quit logic main loop
+		close(a.die)
+		once = true
+	})
+	if once {
+		var result error
+		a.lock.Lock()
+		defer a.lock.Unlock()
+		for channel, conn := range a.connMap {
+			if conn != nil {
+				if err := conn.Close(); err != nil {
+					result = multierror.Append(result, err)
+				}
+			}
+			delete(a.connMap, channel)
+		}
+		return result
+	} else {
+		return errors.WithStack(io.ErrClosedPipe)
+	}
+}
+
+func (a *FalconAgent) Run() {
 	for {
 		select {
-		case req, ok := <-a.In:
+		case req, ok := <-a.in:
 			if !ok {
+				_ = a.Close()
 				return
 			}
 			err := a.handleReq(req)
 			if err != nil {
+				_ = a.Close()
+				log.Errorf("handle request error:%v", err)
 				return
 			}
-		case <-a.Die:
+		case <-a.die:
 			return
 		}
 	}
 }
-
-func (a *PlayerAgent) handleReq(req *Req) error {
+func (a *FalconAgent) handleReq(req *sess.Req) error {
 	message, err := msg.MsgCoder.Decode(req.Payload)
 	if err != nil {
-		log.Errorf("decode request message failed")
 		return err
 	}
 	handler := getHandler(message.MsgId)
 	if handler == nil {
-		log.Errorf("msg id:%d has not corresponding handler", message.MsgId)
-		return fmt.Errorf("msg id:%d has not corresponding handler", message.MsgId)
+		return fmt.Errorf("messagemsg id:%d has not corresponding handler", message.MsgId)
 	}
 	return handler(message.MsgId, message.PbMsg, req, a)
 }
 
-func (a *PlayerAgent) WriteMsg(msgId uint8, pbMsg proto.Message, channel agent.NetChannel) error {
-	conn := a.TcpConn
-	switch channel {
-	case agent.TCPChannel:
-		conn = a.TcpConn
-	case agent.KCPChannel:
-		conn = a.KcpConn
-	case agent.UDPChannel:
-		conn = a.UdpConn
-	default:
-		conn = a.TcpConn
+func (a *FalconAgent) WriteMsg(msgId uint8, content proto.Message, channel sess.NetChannel) error {
+	a.lock.RLock()
+	defer a.lock.RUnlock()
+	conn, ok := a.connMap[channel]
+	if !ok {
+		conn = a.connMap[sess.TCPChannel]
 	}
-	payload, err := msg.MsgCoder.Encode(msgId, pbMsg)
+	if conn != nil {
+		payload, err := msg.MsgCoder.Encode(msgId, content)
+		if err != nil {
+			return err
+		}
+		_, err = conn.Write(payload)
+		return err
+	}
+	return errors.Errorf("don't have channel [%d] conn and tcp conn is not exist too", channel)
+}
+
+func (a *FalconAgent) WriteMsgByReqConn(msgId uint8, content proto.Message, conn net.Conn) error {
+	payload, err := msg.MsgCoder.Encode(msgId, content)
 	if err != nil {
 		return err
 	}
@@ -85,52 +126,57 @@ func (a *PlayerAgent) WriteMsg(msgId uint8, pbMsg proto.Message, channel agent.N
 	return err
 }
 
-func (a *PlayerAgent) WriteMsgByReqConn(msgId uint8, pbMsg proto.Message, conn net.Conn) error {
-	payload, err := msg.MsgCoder.Encode(msgId, pbMsg)
-	if err != nil {
-		return err
+func (a *FalconAgent) SetAttribute(key string, value interface{}) {
+	a.lock.Lock()
+	defer a.lock.Unlock()
+	a.attributes[key] = value
+}
+
+func (a *FalconAgent) GetAttribute(key string) interface{} {
+	a.lock.RLock()
+	defer a.lock.RUnlock()
+	return a.attributes[key]
+}
+
+func (a *FalconAgent) SetConn(channel sess.NetChannel, conn net.Conn) error {
+	a.lock.Lock()
+	defer a.lock.Unlock()
+	if _, ok := a.connMap[channel]; ok {
+		return errors.Errorf("channel [%d] has coressponding connection", channel)
 	}
-	_, err = conn.Write(payload)
-	return err
+	a.connMap[channel] = conn
+	return nil
 }
 
-func (a *PlayerAgent) PlayerID() uint64 {
-	return a.PlayerId
-}
-
-func (a *PlayerAgent) SetPlayerID(id uint64) {
-	a.PlayerId = id
-}
-
-func (a *PlayerAgent) Close() error {
-	var once bool
-	a.DieOnce.Do(func() {
-		once = true
-	})
-	if once {
-		if a.TcpConn != nil {
-			a.TcpConn.Close()
-		}
-		if a.KcpConn != nil {
-			a.KcpConn.Close()
-		}
-		if a.UdpConn != nil {
-			a.UdpConn.Close()
-		}
+func (a *FalconAgent) OnReq(req *sess.Req) error {
+	select {
+	case <-a.die:
+		return errors.WithStack(io.ErrClosedPipe)
+	case a.in <- req:
 		return nil
-	} else {
-		return errors.New("agent has already closed")
 	}
+}
+
+func (a *FalconAgent) IsAnonymous() bool {
+	a.lock.RLock()
+	defer a.lock.RUnlock()
+	_, ok := a.attributes[AttrPlayerId]
+	return !ok
+}
+
+func NewAgent() sess.FalconSession {
+	agent := FalconAgent{in: make(chan *sess.Req), die: make(chan struct{}), attributes: make(map[string]interface{})}
+	return &agent
 }
 
 func InitAgentMan() {
 	AgentMan = &AgentManage{
-		agents: make(map[uint64]*PlayerAgent),
+		agents: make(map[uint64]sess.FalconSession),
 		conns:  make(map[string]uint64),
 	}
 }
 
-func (am *AgentManage) GetAgentByRemote(remoteAddr string) *PlayerAgent {
+func (am *AgentManage) GetAgentByRemote(remoteAddr string) sess.FalconSession {
 	am.lock.Lock()
 	defer am.lock.Unlock()
 	playerId := am.conns[remoteAddr]
@@ -141,13 +187,13 @@ func (am *AgentManage) GetAgentByRemote(remoteAddr string) *PlayerAgent {
 	}
 }
 
-func (am *AgentManage) GetAgentByPlayer(playerId uint64) *PlayerAgent {
+func (am *AgentManage) GetAgentByPlayer(playerId uint64) sess.FalconSession {
 	am.lock.Lock()
 	defer am.lock.Unlock()
 	return am.agents[playerId]
 }
 
-func (am *AgentManage) SetAgent(remoteAddr string, playerId uint64, agent *PlayerAgent) {
+func (am *AgentManage) SetAgent(remoteAddr string, playerId uint64, agent sess.FalconSession) {
 	am.lock.Lock()
 	defer am.lock.Unlock()
 	am.conns[remoteAddr] = playerId
