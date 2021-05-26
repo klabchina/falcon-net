@@ -15,6 +15,7 @@ import (
 
 const (
 	AttrPlayerId = "playerID"
+	InQueueSize  = 256
 )
 
 type AgentManage struct {
@@ -30,7 +31,7 @@ type FalconAgent struct {
 	attributes map[string]interface{}
 	die        chan struct{}
 	dieOnce    sync.Once
-	in         chan *sess.Req
+	inQ        chan *sess.Req
 	connMap    map[sess.NetChannel]net.Conn
 }
 
@@ -71,7 +72,7 @@ func (a *FalconAgent) Close() error {
 func (a *FalconAgent) Run() {
 	for {
 		select {
-		case req, ok := <-a.in:
+		case req, ok := <-a.inQ:
 			if !ok {
 				_ = a.Close()
 				return
@@ -152,7 +153,7 @@ func (a *FalconAgent) OnReq(req *sess.Req) error {
 	select {
 	case <-a.die:
 		return errors.WithStack(io.ErrClosedPipe)
-	case a.in <- req:
+	case a.inQ <- req:
 		return nil
 	}
 }
@@ -165,7 +166,12 @@ func (a *FalconAgent) IsAnonymous() bool {
 }
 
 func NewAgent() sess.FalconSession {
-	agent := FalconAgent{in: make(chan *sess.Req), die: make(chan struct{}), attributes: make(map[string]interface{})}
+	agent := FalconAgent{
+		inQ:        make(chan *sess.Req, InQueueSize),
+		die:        make(chan struct{}),
+		attributes: make(map[string]interface{}),
+		connMap:    make(map[sess.NetChannel]net.Conn),
+	}
 	return &agent
 }
 
