@@ -2,6 +2,10 @@ package sess
 
 import "time"
 
+const (
+	AttrRoomId = "RoomID"
+)
+
 type Config struct {
 	Listen       string        `json:"listen"`
 	RawUdpListen string        `json:"raw-udp-listen"`

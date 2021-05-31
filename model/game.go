@@ -42,6 +42,17 @@ type GameMsg struct {
 	PlayerAgent sess.FalconSession
 }
 
+type InputCMD struct {
+	playerId uint64
+	cmd      []int64
+	lastTime int64
+}
+
+type FrameData struct {
+	frameCount uint32
+	data       [][]*InputCMD
+}
+
 // Game 一局游戏
 type Game struct {
 	lock       sync.Mutex //游戏同步锁
@@ -51,7 +62,7 @@ type Game struct {
 	state      GameState
 	seats      map[int]uint64
 	players    map[uint64]*Player
-	frameCount uint32
+	frameData  *FrameData
 	listener   gameListener
 }
 
@@ -64,6 +75,7 @@ func NewGame(id uint64, playerAgent sess.FalconSession, randomSeed int32, listen
 		startTime:  time.Now().Unix(),
 		state:      Ready,
 		randomSeed: randomSeed,
+		frameData:  &FrameData{frameCount: 0, data: make([][]*InputCMD, 0)},
 		listener:   listener,
 	}
 	return g
@@ -81,6 +93,7 @@ func (g *Game) PlayerJoin(playerAgent sess.FalconSession) (int, error) {
 			g.seats[i] = playerAgent.PlayerID()
 			g.players[playerAgent.PlayerID()] = &Player{Id: playerAgent.PlayerID(), Idx: i, IsReady: false, IsOnline: true,
 				LoadingProgress: 0, LastHeartbeatTime: time.Now().Unix(), SendFrameCount: 0, Agent: playerAgent}
+			playerAgent.SetAttribute(sess.AttrRoomId, g.id)
 			return i, nil
 		}
 	}
@@ -104,6 +117,7 @@ func (g *Game) LeaveGame(id uint64) (uint64, bool) {
 	}
 	delete(g.players, id)
 	delete(g.seats, p.Idx)
+	p.Agent.SetAttribute(sess.AttrRoomId, nil)
 	return p.Id, true
 }
 
@@ -149,6 +163,7 @@ func (g *Game) ProcessMsg(msg *GameMsg) {
 		}
 	case proto2.ProtoSeq_Ready_C2S:
 	case proto2.ProtoSeq_Input_C2S:
+		g.InputCMD(msg.Msg.PbMsg.(*proto2.InputCmdMsg_C2S), msg.PlayerAgent.PlayerID())
 	case proto2.ProtoSeq_SyncFrame_C2S:
 	}
 }
@@ -185,7 +200,7 @@ func (g *Game) Tick(now int64) bool {
 			log.Warnf("[game(%d)] game over successfully!!", g.id)
 			return true
 		}
-		g.BroadcastFrameData()
+		g.doGaming()
 		return true
 	case Over:
 		g.doGameOver()
@@ -216,6 +231,11 @@ func (g *Game) Close() {
 
 }
 
+func (g *Game) InputCMD(input *proto2.InputCmdMsg_C2S, playerId uint64) {
+	player := g.players[playerId]
+	player.LastInput = &InputCMD{playerId: playerId, cmd: input.GetCmdList(), lastTime: time.Now().Unix()}
+}
+
 // Cleanup 清理游戏
 func (g *Game) Cleanup() {
 
@@ -243,20 +263,33 @@ func (g *Game) doStart() {
 	)
 }
 
+func (g *Game) doGaming() {
+	g.frameData.frameCount++
+	inputs := make([]*InputCMD, 0)
+	for _, id := range g.seats {
+		playerId := id
+		player := g.players[playerId]
+		if player != nil && player.LastInput != nil {
+			inputs = append(inputs, player.LastInput)
+			player.LastInput = nil
+		}
+	}
+	g.frameData.data = append(g.frameData.data, inputs)
+	pbInputs := make([]*proto2.InputData, 0)
+	for _, cmd := range inputs {
+		pbInputs = append(pbInputs, &proto2.InputData{PlayerId: cmd.playerId, CmdList: cmd.cmd})
+	}
+	g.Broadcast(uint8(proto2.ProtoSeq_Frame_S2C),
+		&proto2.FrameMsg_S2C{Frame: &proto2.FrameData{FrameID: g.frameData.frameCount, Input: pbInputs}},
+		sess.UDPChannel, 0)
+}
+
 func (g *Game) doGameOver() {
 
 }
 
-func (g *Game) pushInput(p *Player, msg *proto2.InputCmdMsg_C2S) bool {
-	return false
-}
-
 func (g *Game) doReconnect(p *Player) {
 
-}
-
-func (g *Game) BroadcastFrameData() {
-	g.Broadcast(uint8(proto2.ProtoSeq_Frame_S2C), &proto2.FrameMsg_S2C{}, sess.UDPChannel, 0)
 }
 
 func (g *Game) Broadcast(msgId uint8, message proto.Message, channel sess.NetChannel, exclude uint64) {

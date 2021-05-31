@@ -33,4 +33,5 @@ func InitHandlers() {
 	registerHandler(uint8(proto2.ProtoSeq_CreateRoom_C2S), createRoomHandler)
 	registerHandler(uint8(proto2.ProtoSeq_JoinRoom_C2S), joinRoomHandler)
 	registerHandler(uint8(proto2.ProtoSeq_LeaveRoom_C2S), leaveRoomHandler)
+	registerHandler(uint8(proto2.ProtoSeq_Input_C2S), inputCMDHandler)
 }

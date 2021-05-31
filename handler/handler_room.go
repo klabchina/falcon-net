@@ -28,3 +28,8 @@ func leaveRoomHandler(msgId uint8, msg proto.Message, _ *sess.Req, agent sess.Fa
 	leaveRoomMsg := msg.(*proto2.LeaveRoomC2S)
 	return model.RoomMan.RouteRoomMsg("", leaveRoomMsg.RoomId, msgId, leaveRoomMsg, agent)
 }
+
+func inputCMDHandler(msgId uint8, msg proto.Message, req *sess.Req, agent sess.FalconSession) error {
+	inputMsg := msg.(*proto2.InputCmdMsg_C2S)
+	return model.RoomMan.RouteRoomMsg("", 0, msgId, inputMsg, agent)
+}

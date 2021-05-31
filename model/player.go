@@ -13,6 +13,7 @@ type Player struct {
 	LoadingProgress   int32
 	LastHeartbeatTime int64
 	SendFrameCount    uint32
+	LastInput         *InputCMD
 	Agent             sess.FalconSession
 }
 
