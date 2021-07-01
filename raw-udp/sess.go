@@ -290,7 +290,6 @@ func (l *RawUDPListener) AcceptRawUDP() (*RawUDPSession, error) {
 	case <-l.die:
 		return nil, errors.WithStack(io.ErrClosedPipe)
 	}
-	return nil, nil
 }
 
 func (l *RawUDPListener) notifyReadError(err error) {
@@ -391,14 +390,14 @@ func ListenWithOptions(laddr string) (*RawUDPListener, error) {
 	return ServeConn(conn)
 }
 
-// DialWithOptions connects to the remote address "raddr" on the network "udp" with packet encryption
-//
-// 'block' is the block encryption algorithm to encrypt packets.
-//
-// 'dataShards', 'parityShards' specifiy how many parity packets will be generated following the data packets.
-//
-// Check https://github.com/klauspost/reedsolomon for details
 func Dial(raddr string) (*RawUDPSession, error) {
+	// DialWithOptions connects to the remote address "raddr" on the network "udp" with packet encryption
+	//
+	// 'block' is the block encryption algorithm to encrypt packets.
+	//
+	// 'dataShards', 'parityShards' specifiy how many parity packets will be generated following the data packets.
+	//
+	// Check https://github.com/klauspost/reedsolomon for details
 	// network type detection
 	udpaddr, err := net.ResolveUDPAddr("udp", raddr)
 	if err != nil {

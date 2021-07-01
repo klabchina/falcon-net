@@ -17,6 +17,7 @@ type GameState int
 
 const (
 	Ready  GameState = iota //准备阶段
+	Start                   //第0帧
 	Gaming                  //战斗中阶段
 	Over                    //结束阶段
 	Stop                    //停止
@@ -162,9 +163,32 @@ func (g *Game) ProcessMsg(msg *GameMsg) {
 			log.Errorf("leave room failed")
 		}
 	case proto2.ProtoSeq_Ready_C2S:
+		player, err := g.handleReady(msg.PlayerAgent.PlayerID())
+		if err != nil {
+			log.Error()
+			return
+		}
+		g.Broadcast(uint8(proto2.ProtoSeq_Ready_S2C),
+			&proto2.ReadyMsg_S2C{IsReady: player.IsReady, PlayerId: player.Id},
+			sess.TCPChannel, player.Id)
 	case proto2.ProtoSeq_Input_C2S:
-		g.InputCMD(msg.Msg.PbMsg.(*proto2.InputCmdMsg_C2S), msg.PlayerAgent.PlayerID())
+		err := g.InputCMD(msg.Msg.PbMsg.(*proto2.InputCmdMsg_C2S), msg.PlayerAgent.PlayerID())
+		if err != nil {
+			log.Error(err)
+			return
+		}
 	case proto2.ProtoSeq_SyncFrame_C2S:
+	case proto2.ProtoSeq_Result_C2S:
+	case proto2.ProtoSeq_Progress_C2S:
+		c2sMsg := msg.Msg.PbMsg.(*proto2.ProgressMsg_C2S)
+		player, err := g.handleProcess(c2sMsg.GetPro(), msg.PlayerAgent.PlayerID())
+		if err != nil {
+			log.Error(err)
+			return
+		}
+		g.Broadcast(uint8(proto2.ProtoSeq_Progress_S2C),
+			&proto2.ProgressMsg_S2C{Pro: player.LoadingProgress, PlayerId: player.Id},
+			sess.TCPChannel, player.Id)
 	}
 }
 
@@ -176,17 +200,23 @@ func (g *Game) Tick(now int64) bool {
 		if delta < MaxReadyTime {
 			if g.checkReady() && len(g.players) == MaxPlayer {
 				g.doStart()
-				g.state = Gaming
+				g.state = Start
 			}
 		} else {
 			if g.getOnlinePlayerCount() > 0 && g.getOnlinePlayerCount() == MaxPlayer {
 				g.doStart()
-				g.state = Gaming
+				g.state = Start
 				log.Warnf("[game(%d)] force start game because ready state is timeout ", g.id)
 			} else {
 				g.state = Over
 				log.Warnf("[game(%d)] game over!! nobody ready", g.id)
 			}
+		}
+		return true
+	case Start:
+		ok := g.doFirstFrame()
+		if ok {
+			g.state = Gaming
 		}
 		return true
 	case Gaming:
@@ -231,9 +261,13 @@ func (g *Game) Close() {
 
 }
 
-func (g *Game) InputCMD(input *proto2.InputCmdMsg_C2S, playerId uint64) {
+func (g *Game) InputCMD(input *proto2.InputCmdMsg_C2S, playerId uint64) error {
 	player := g.players[playerId]
+	if player == nil {
+		return fmt.Errorf("player [%d] isn't in this game", playerId)
+	}
 	player.LastInput = &InputCMD{playerId: playerId, cmd: input.GetCmdList(), lastTime: time.Now().Unix()}
+	return nil
 }
 
 // Cleanup 清理游戏
@@ -263,9 +297,30 @@ func (g *Game) doStart() {
 	)
 }
 
+func (g *Game) doFirstFrame() bool {
+	allAssetOk := true
+	for _, p := range g.players {
+		if p.LoadingProgress < 100 {
+			allAssetOk = false
+			break
+		}
+	}
+	if allAssetOk {
+		g.Broadcast(
+			uint8(proto2.ProtoSeq_GameStart_S2C),
+			&proto2.GameStartMsg_S2C{TimeStamp: g.startTime, FrameID: 0},
+			sess.KCPChannel,
+			0,
+		)
+	}
+	return allAssetOk
+}
+
 func (g *Game) doGaming() {
+	//帧数计数
 	g.frameData.frameCount++
 	inputs := make([]*InputCMD, 0)
+	//将所有用户的最后操作，计入当前帧
 	for _, id := range g.seats {
 		playerId := id
 		player := g.players[playerId]
@@ -274,14 +329,23 @@ func (g *Game) doGaming() {
 			player.LastInput = nil
 		}
 	}
+	//追加到所有帧的列表
 	g.frameData.data = append(g.frameData.data, inputs)
-	pbInputs := make([]*proto2.InputData, 0)
-	for _, cmd := range inputs {
-		pbInputs = append(pbInputs, &proto2.InputData{PlayerId: cmd.playerId, CmdList: cmd.cmd})
+	//广播数据帧
+	frameMsgS2C := &proto2.FrameMsg_S2C{}
+	for i := 0; i < kMaxFrameDataPerMsg; i++ {
+		frameIndex := int(g.frameData.frameCount) - i - 1
+		if frameIndex < 0 {
+			break
+		}
+		pbInputs := make([]*proto2.InputData, 0)
+		for _, cmd := range g.frameData.data[frameIndex] {
+			pbInputs = append(pbInputs, &proto2.InputData{PlayerId: cmd.playerId, CmdList: cmd.cmd})
+		}
+		oneFrameData := &proto2.FrameData{FrameID: g.frameData.frameCount - uint32(i), Input: pbInputs}
+		frameMsgS2C.Frames = append(frameMsgS2C.Frames, oneFrameData)
 	}
-	g.Broadcast(uint8(proto2.ProtoSeq_Frame_S2C),
-		&proto2.FrameMsg_S2C{Frame: &proto2.FrameData{FrameID: g.frameData.frameCount, Input: pbInputs}},
-		sess.UDPChannel, 0)
+	g.Broadcast(uint8(proto2.ProtoSeq_Frame_S2C), frameMsgS2C, sess.UDPChannel, 0)
 }
 
 func (g *Game) doGameOver() {
@@ -329,6 +393,24 @@ func (g *Game) checkOver() bool {
 
 func (g *Game) isTimeout() bool {
 	return false
+}
+
+func (g *Game) handleProcess(process int32, playerId uint64) (*Player, error) {
+	player := g.players[playerId]
+	if player == nil {
+		return nil, fmt.Errorf("player [%d] is not exist in this game", playerId)
+	}
+	player.LoadingProgress = process
+	return player, nil
+}
+
+func (g *Game) handleReady(playerId uint64) (*Player, error) {
+	player := g.players[playerId]
+	if player == nil {
+		return nil, fmt.Errorf("player [%d] is not exist in this game", playerId)
+	}
+	player.IsReady = !player.IsReady
+	return player, nil
 }
 
 func (g *Game) GetPlayerBySeat(seat int) *Player {

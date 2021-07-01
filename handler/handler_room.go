@@ -33,3 +33,14 @@ func inputCMDHandler(msgId uint8, msg proto.Message, req *sess.Req, agent sess.F
 	inputMsg := msg.(*proto2.InputCmdMsg_C2S)
 	return model.RoomMan.RouteRoomMsg("", 0, msgId, inputMsg, agent)
 }
+
+func process(msgId uint8, msg proto.Message, req *sess.Req, agent sess.FalconSession) error {
+	c2sMsg := msg.(*proto2.ProgressMsg_C2S)
+	roomId := agent.GetAttribute(sess.AttrRoomId).(uint64)
+	return model.RoomMan.RouteRoomMsg("", roomId, msgId, c2sMsg, agent)
+}
+
+func ready(msgId uint8, msg proto.Message, req *sess.Req, agent sess.FalconSession) error {
+	roomId := agent.GetAttribute(sess.AttrRoomId).(uint64)
+	return model.RoomMan.RouteRoomMsg("", roomId, msgId, nil, agent)
+}

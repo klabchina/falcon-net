@@ -25,12 +25,13 @@ enum ProtoSeq {
     Frame_S2C = 14; //帧数据
     Result_C2S = 15; //结果
     CloseRoom_S2C = 18; //房间关闭
-    SyncFrame_C2S = 19;
+    SyncFrame_C2S = 19; //拉取数据帧
     SyncFrame_S2C = 20;
     CreateRoom_C2S = 21;
     CreateRoom_S2C = 22;
     LeaveRoom_C2S = 23;
     LeaveRoom_S2C = 24;
+    GameStart_S2C = 26;
     END = 255;
 }
 
@@ -103,6 +104,12 @@ message StartMsg_S2C {
     int64 timeStamp = 1; //同步时间戳
 }
 
+//服务端广播开始游戏消息，优先走KCP，KCP不通的话，走TCP
+message GameStartMsg_S2C {
+    int64 timeStamp = 1; //同步时间戳
+    uint32 frameID = 2; //默认是0
+}
+
 //读条进度
 message ProgressMsg_C2S {
     int32 pro = 1; //进度值0~100
@@ -134,13 +141,13 @@ message FrameData {
 
 //广播帧消息  UDP
 message FrameMsg_S2C {
-    FrameData frame = 1; //帧数据
+    repeated FrameData frames = 1; //帧数据
     uint32 packTimeDiff = 2; //(数据发出时间-收到时间)ms
 }
 
 //结果消息
 message ResultMsg_C2S {
-    uint64 winnerID = 1; //胜利者ID
+    bool isPlayerWin = 1;
 }
 
 //补帧请求 KCP or TCP
@@ -168,5 +175,3 @@ message PlayerDTO {
     int32 process = 3;
     bool isReady = 4;
 }
-
-

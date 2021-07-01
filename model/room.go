@@ -12,7 +12,7 @@ import (
 const (
 	FrameRate   = 15                      //房间帧率
 	TickTimer   = time.Second / FrameRate //心跳Timer
-	TimeoutTime = time.Minute * 5         //超时时间
+	TimeoutTime = time.Minute * 30        //超时时间
 	InQueueSize = 256                     //房间消息最大值
 )
 
@@ -39,6 +39,7 @@ func NewRoom(name string, playerAgent sess.FalconSession, randomSeed int32) *Roo
 		TimeStamp: time.Now().Unix(),
 		SecretKey: "test_room",
 	}
+	//构建Game
 	r.Game = NewGame(r.RoomID, playerAgent, randomSeed, r)
 	return r
 }
