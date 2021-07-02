@@ -30,4 +30,5 @@ type ISession interface {
 	OnReq(req *Req) error
 	IsAnonymous() bool
 	PlayerID() uint64
+	SetOnClose(onClose func(session ISession) error)
 }

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"falcon-net/msg"
+	proto2 "falcon-net/proto"
 	"falcon-net/sess"
 	"fmt"
 	"github.com/golang/protobuf/proto"
@@ -129,14 +130,10 @@ func (s *FalconSession) WriteMsgByReqConn(msgId uint8, content proto.Message, co
 }
 
 func (s *FalconSession) SetAttribute(key string, value interface{}) {
-	s.lock.Lock()
-	defer s.lock.Unlock()
 	s.attributes[key] = value
 }
 
 func (s *FalconSession) GetAttribute(key string) interface{} {
-	s.lock.RLock()
-	defer s.lock.RUnlock()
 	return s.attributes[key]
 }
 
@@ -178,6 +175,13 @@ func NewSession() sess.ISession {
 		attributes: make(map[string]interface{}),
 		connMap:    make(map[sess.NetChannel]net.Conn),
 	}
+	session.SetOnClose(func(session sess.ISession) error {
+		roomId := session.GetAttribute(sess.AttrRoomId)
+		if roomId != nil {
+			sessionClosed(uint8(proto2.ProtoSeq_InnerSessionClosed_C2S), nil, nil, session)
+		}
+		return nil
+	})
 	return session
 }
 
