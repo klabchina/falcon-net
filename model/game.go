@@ -39,8 +39,8 @@ type gameListener interface {
 }
 
 type GameMsg struct {
-	Msg         *msg.Message
-	PlayerAgent sess.FalconSession
+	Msg           *msg.Message
+	PlayerSession sess.ISession
 }
 
 type InputCMD struct {
@@ -68,7 +68,7 @@ type Game struct {
 }
 
 // NewGame 构造游戏
-func NewGame(id uint64, playerAgent sess.FalconSession, randomSeed int32, listener gameListener) *Game {
+func NewGame(id uint64, playerAgent sess.ISession, randomSeed int32, listener gameListener) *Game {
 	g := &Game{
 		id:         id,
 		seats:      make(map[int]uint64),
@@ -82,7 +82,7 @@ func NewGame(id uint64, playerAgent sess.FalconSession, randomSeed int32, listen
 	return g
 }
 
-func (g *Game) PlayerJoin(playerAgent sess.FalconSession) (int, error) {
+func (g *Game) PlayerJoin(playerAgent sess.ISession) (int, error) {
 	g.lock.Lock()
 	defer g.lock.Unlock()
 	if len(g.seats) >= MaxPlayer {
@@ -93,7 +93,7 @@ func (g *Game) PlayerJoin(playerAgent sess.FalconSession) (int, error) {
 		if !exist {
 			g.seats[i] = playerAgent.PlayerID()
 			g.players[playerAgent.PlayerID()] = &Player{Id: playerAgent.PlayerID(), Idx: i, IsReady: false, IsOnline: true,
-				LoadingProgress: 0, LastHeartbeatTime: time.Now().Unix(), SendFrameCount: 0, Agent: playerAgent}
+				LoadingProgress: 0, LastHeartbeatTime: time.Now().Unix(), SendFrameCount: 0, Session: playerAgent}
 			playerAgent.SetAttribute(sess.AttrRoomId, g.id)
 			return i, nil
 		}
@@ -118,7 +118,7 @@ func (g *Game) LeaveGame(id uint64) (uint64, bool) {
 	}
 	delete(g.players, id)
 	delete(g.seats, p.Idx)
-	p.Agent.SetAttribute(sess.AttrRoomId, nil)
+	p.Session.SetAttribute(sess.AttrRoomId, nil)
 	return p.Id, true
 }
 
@@ -126,14 +126,14 @@ func (g *Game) LeaveGame(id uint64) (uint64, bool) {
 func (g *Game) ProcessMsg(msg *GameMsg) {
 	switch proto2.ProtoSeq(msg.Msg.MsgId) {
 	case proto2.ProtoSeq_JoinRoom_C2S:
-		seat, err := g.PlayerJoin(msg.PlayerAgent)
+		seat, err := g.PlayerJoin(msg.PlayerSession)
 		if err != nil {
-			msg.PlayerAgent.WriteMsg(uint8(proto2.ProtoSeq_JoinRoom_S2C),
+			msg.PlayerSession.WriteMsg(uint8(proto2.ProtoSeq_JoinRoom_S2C),
 				&proto2.JoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL},
 				sess.TCPChannel,
 			)
 		} else {
-			msg.PlayerAgent.WriteMsg(uint8(proto2.ProtoSeq_JoinRoom_S2C),
+			msg.PlayerSession.WriteMsg(uint8(proto2.ProtoSeq_JoinRoom_S2C),
 				&proto2.JoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok,
 					Room: CreateRoomDTO(g.listener.(*Room))},
 				sess.TCPChannel,
@@ -144,18 +144,18 @@ func (g *Game) ProcessMsg(msg *GameMsg) {
 			g.Broadcast(uint8(proto2.ProtoSeq_OnJoinRoom_S2C),
 				&proto2.OnJoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, Player: playerDTO},
 				sess.TCPChannel,
-				msg.PlayerAgent.PlayerID(),
+				msg.PlayerSession.PlayerID(),
 			)
 		}
 	case proto2.ProtoSeq_LeaveRoom_C2S:
-		playerId, left := g.LeaveGame(msg.PlayerAgent.PlayerID())
+		playerId, left := g.LeaveGame(msg.PlayerSession.PlayerID())
 		if left {
 			g.Broadcast(uint8(proto2.ProtoSeq_LeaveRoom_S2C),
 				&proto2.LeaveRoomS2C{ErrorCode: proto2.ErrorCode_ERR_Ok, PlayerId: playerId},
 				sess.TCPChannel,
 				0,
 			)
-			msg.PlayerAgent.WriteMsg(uint8(proto2.ProtoSeq_LeaveRoom_S2C),
+			msg.PlayerSession.WriteMsg(uint8(proto2.ProtoSeq_LeaveRoom_S2C),
 				&proto2.LeaveRoomS2C{ErrorCode: proto2.ErrorCode_ERR_Ok, PlayerId: 0},
 				sess.TCPChannel,
 			)
@@ -163,7 +163,7 @@ func (g *Game) ProcessMsg(msg *GameMsg) {
 			log.Errorf("leave room failed")
 		}
 	case proto2.ProtoSeq_Ready_C2S:
-		player, err := g.handleReady(msg.PlayerAgent.PlayerID())
+		player, err := g.handleReady(msg.PlayerSession.PlayerID())
 		if err != nil {
 			log.Error()
 			return
@@ -172,7 +172,7 @@ func (g *Game) ProcessMsg(msg *GameMsg) {
 			&proto2.ReadyMsg_S2C{IsReady: player.IsReady, PlayerId: player.Id},
 			sess.TCPChannel, player.Id)
 	case proto2.ProtoSeq_Input_C2S:
-		err := g.InputCMD(msg.Msg.PbMsg.(*proto2.InputCmdMsg_C2S), msg.PlayerAgent.PlayerID())
+		err := g.InputCMD(msg.Msg.PbMsg.(*proto2.InputCmdMsg_C2S), msg.PlayerSession.PlayerID())
 		if err != nil {
 			log.Error(err)
 			return
@@ -181,7 +181,7 @@ func (g *Game) ProcessMsg(msg *GameMsg) {
 	case proto2.ProtoSeq_Result_C2S:
 	case proto2.ProtoSeq_Progress_C2S:
 		c2sMsg := msg.Msg.PbMsg.(*proto2.ProgressMsg_C2S)
-		player, err := g.handleProcess(c2sMsg.GetPro(), msg.PlayerAgent.PlayerID())
+		player, err := g.handleProcess(c2sMsg.GetPro(), msg.PlayerSession.PlayerID())
 		if err != nil {
 			log.Error(err)
 			return
@@ -189,7 +189,11 @@ func (g *Game) ProcessMsg(msg *GameMsg) {
 		g.Broadcast(uint8(proto2.ProtoSeq_Progress_S2C),
 			&proto2.ProgressMsg_S2C{Pro: player.LoadingProgress, PlayerId: player.Id},
 			sess.TCPChannel, player.Id)
+	case proto2.ProtoSeq_InnerSessionClosed_C2S:
+		player := g.players[msg.PlayerSession.PlayerID()]
+		player.IsOnline = false
 	}
+
 }
 
 // Tick 主逻辑
@@ -369,9 +373,9 @@ func (g *Game) Broadcast(msgId uint8, message proto.Message, channel sess.NetCha
 	defer g.lock.Unlock()
 	//遍历所有用户
 	for _, v := range g.players {
-		if v.IsOnline && v.Agent != nil {
-			if exclude == 0 || exclude != v.Agent.PlayerID() {
-				err := v.Agent.WriteMsg(msgId, message, channel)
+		if v.IsOnline && v.Session != nil {
+			if exclude == 0 || exclude != v.Session.PlayerID() {
+				err := v.Session.WriteMsg(msgId, message, channel)
 				if err != nil {
 					log.Error(err)
 				}
@@ -391,7 +395,7 @@ func (g *Game) getOnlinePlayerCount() int {
 	defer g.lock.Unlock()
 	count := 0
 	for _, v := range g.players {
-		if v.IsOnline && v.Agent != nil {
+		if v.IsOnline && v.Session != nil {
 			count++
 		}
 	}

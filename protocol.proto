@@ -32,6 +32,7 @@ enum ProtoSeq {
     LeaveRoom_C2S = 23;
     LeaveRoom_S2C = 24;
     GameStart_S2C = 26;
+    InnerSessionClosed_C2S = 225;
     END = 255;
 }
 

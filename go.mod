@@ -6,6 +6,7 @@ require (
 	github.com/byebyebruce/lockstepserver v0.1.0
 	github.com/davecgh/go-spew v1.1.1
 	github.com/golang/protobuf v1.5.2
+	github.com/google/uuid v1.2.0
 	github.com/hashicorp/go-multierror v1.1.1
 	github.com/klauspost/reedsolomon v1.9.12 // indirect
 	github.com/pkg/errors v0.9.1

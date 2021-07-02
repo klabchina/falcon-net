@@ -200,7 +200,7 @@ func main() {
 			model.InitRoomManager()
 			msg.InitMessageCoder()
 			handler.InitHandlers()
-			handler.InitAgentMan()
+			handler.InitSessionMan()
 			go sigHandler()
 			go tcpServer(config)
 			go kcpServer(config)
@@ -307,12 +307,12 @@ func checkError(err error) {
 func handleClient(conn net.Conn, c *sess.Config) {
 	defer utils.PrintPanicStack()
 	// anonymous agent
-	anonymousAgent := handler.NewAgent()
+	anonymousSession := handler.NewSession()
 	defer func() {
-		_ = anonymousAgent.Close()
+		_ = anonymousSession.Close()
 	}()
 	// run agent logic
-	go anonymousAgent.Run()
+	go anonymousSession.Run()
 	_, isRawUDP := conn.(*rawudp.RawUDPSession)
 	if isRawUDP {
 		// is raw udp session
@@ -329,11 +329,11 @@ func handleClient(conn net.Conn, c *sess.Config) {
 				return
 			}
 			payload := packet[2:n]
-			playerAgent := handler.AgentMan.GetAgentByRemote(conn.RemoteAddr().String())
-			if playerAgent == nil {
-				playerAgent = anonymousAgent
+			playerSession := handler.SessionMan.GetSessionByRemote(conn.RemoteAddr().String())
+			if playerSession == nil {
+				playerSession = anonymousSession
 			}
-			err = playerAgent.OnReq(&sess.Req{Payload: payload, Conn: conn, C: c})
+			err = playerSession.OnReq(&sess.Req{Payload: payload, Conn: conn, C: c})
 			if err != nil {
 				return
 			}
@@ -358,11 +358,11 @@ func handleClient(conn net.Conn, c *sess.Config) {
 				log.Warningf("read payload failed, ip:%v reason:%v size:%v", conn.RemoteAddr(), err, n)
 				return
 			}
-			playerAgent := handler.AgentMan.GetAgentByRemote(conn.RemoteAddr().String())
-			if playerAgent == nil {
-				playerAgent = anonymousAgent
+			playerSession := handler.SessionMan.GetSessionByRemote(conn.RemoteAddr().String())
+			if playerSession == nil {
+				playerSession = anonymousSession
 			}
-			err = playerAgent.OnReq(&sess.Req{Payload: payload, Conn: conn, C: c})
+			err = playerSession.OnReq(&sess.Req{Payload: payload, Conn: conn, C: c})
 			if err != nil {
 				return
 			}

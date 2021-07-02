@@ -7,7 +7,7 @@ import (
 	"sync"
 )
 
-type handlerFunc func(uint8, proto.Message, *sess.Req, sess.FalconSession) error
+type handlerFunc func(uint8, proto.Message, *sess.Req, sess.ISession) error
 
 var handlerMap map[uint8]handlerFunc
 var lock sync.RWMutex

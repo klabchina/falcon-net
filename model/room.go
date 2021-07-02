@@ -12,7 +12,7 @@ import (
 const (
 	FrameRate   = 15                      //房间帧率
 	TickTimer   = time.Second / FrameRate //心跳Timer
-	TimeoutTime = time.Minute * 30        //超时时间
+	TimeoutTime = time.Minute * 60        //超时时间
 	InQueueSize = 256                     //房间消息最大值
 )
 
@@ -29,7 +29,7 @@ type Room struct {
 }
 
 // NewRoom 构造
-func NewRoom(name string, playerAgent sess.FalconSession, randomSeed int32) *Room {
+func NewRoom(name string, playerAgent sess.ISession, randomSeed int32) *Room {
 	rand.Seed(time.Now().UnixNano())
 	r := &Room{
 		Name:      name,

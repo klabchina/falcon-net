@@ -19,7 +19,7 @@ type Req struct {
 	C       *Config
 }
 
-type FalconSession interface {
+type ISession interface {
 	Run()
 	SetAttribute(key string, value interface{})
 	GetAttribute(key string) interface{}

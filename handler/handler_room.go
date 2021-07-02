@@ -8,7 +8,7 @@ import (
 	"math/rand"
 )
 
-func createRoomHandler(_ uint8, msg proto.Message, req *sess.Req, agent sess.FalconSession) error {
+func createRoomHandler(_ uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
 	createRoomMsg := msg.(*proto2.CreateRoomMsg_C2S)
 	r, err := model.RoomMan.CreateRoom(createRoomMsg.Name, agent, rand.Int31())
 	if err != nil {
@@ -19,29 +19,34 @@ func createRoomHandler(_ uint8, msg proto.Message, req *sess.Req, agent sess.Fal
 		&proto2.CreateRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, Room: model.CreateRoomDTO(r)}, req.Conn)
 }
 
-func joinRoomHandler(msgId uint8, msg proto.Message, _ *sess.Req, agent sess.FalconSession) error {
+func joinRoomHandler(msgId uint8, msg proto.Message, _ *sess.Req, agent sess.ISession) error {
 	joinRoomMsg := msg.(*proto2.JoinRoomMsg_C2S)
 	return model.RoomMan.RouteRoomMsg(joinRoomMsg.Name, 0, msgId, msg, agent)
 }
 
-func leaveRoomHandler(msgId uint8, msg proto.Message, _ *sess.Req, agent sess.FalconSession) error {
+func leaveRoomHandler(msgId uint8, msg proto.Message, _ *sess.Req, agent sess.ISession) error {
 	leaveRoomMsg := msg.(*proto2.LeaveRoomC2S)
 	return model.RoomMan.RouteRoomMsg("", leaveRoomMsg.RoomId, msgId, leaveRoomMsg, agent)
 }
 
-func inputCMDHandler(msgId uint8, msg proto.Message, req *sess.Req, agent sess.FalconSession) error {
+func inputCMDHandler(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
 	inputMsg := msg.(*proto2.InputCmdMsg_C2S)
 	roomId := agent.GetAttribute(sess.AttrRoomId).(uint64)
 	return model.RoomMan.RouteRoomMsg("", roomId, msgId, inputMsg, agent)
 }
 
-func process(msgId uint8, msg proto.Message, req *sess.Req, agent sess.FalconSession) error {
+func process(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
 	c2sMsg := msg.(*proto2.ProgressMsg_C2S)
 	roomId := agent.GetAttribute(sess.AttrRoomId).(uint64)
 	return model.RoomMan.RouteRoomMsg("", roomId, msgId, c2sMsg, agent)
 }
 
-func ready(msgId uint8, msg proto.Message, req *sess.Req, agent sess.FalconSession) error {
+func ready(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
+	roomId := agent.GetAttribute(sess.AttrRoomId).(uint64)
+	return model.RoomMan.RouteRoomMsg("", roomId, msgId, nil, agent)
+}
+
+func sessionClosed(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
 	roomId := agent.GetAttribute(sess.AttrRoomId).(uint64)
 	return model.RoomMan.RouteRoomMsg("", roomId, msgId, nil, agent)
 }

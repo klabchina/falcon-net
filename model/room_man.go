@@ -28,7 +28,7 @@ func InitRoomManager() {
 }
 
 // CreateRoom 创建房间
-func (m *RoomManager) CreateRoom(name string, playerAgent sess.FalconSession, randomSeed int32) (*Room, error) {
+func (m *RoomManager) CreateRoom(name string, playerAgent sess.ISession, randomSeed int32) (*Room, error) {
 	m.rw.Lock()
 	defer m.rw.Unlock()
 	id, ok := m.nameDict[name]
@@ -56,7 +56,7 @@ func (m *RoomManager) CreateRoom(name string, playerAgent sess.FalconSession, ra
 }
 
 func (m *RoomManager) RouteRoomMsg(name string, roomId uint64, msgId uint8, pbMsg proto.Message,
-	playerAgent sess.FalconSession) error {
+	playerAgent sess.ISession) error {
 	m.rw.RLock()
 	defer m.rw.RUnlock()
 	var room *Room
@@ -72,8 +72,8 @@ func (m *RoomManager) RouteRoomMsg(name string, roomId uint64, msgId uint8, pbMs
 		return fmt.Errorf("room is not exist, room id:%d", roomId)
 	}
 	gameMsg := GameMsg{
-		Msg:         &msg.Message{MsgId: msgId, PbMsg: pbMsg},
-		PlayerAgent: playerAgent,
+		Msg:           &msg.Message{MsgId: msgId, PbMsg: pbMsg},
+		PlayerSession: playerAgent,
 	}
 	return r.OnMessage(&gameMsg)
 }

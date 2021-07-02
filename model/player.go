@@ -14,7 +14,7 @@ type Player struct {
 	LastHeartbeatTime int64
 	SendFrameCount    uint32
 	LastInput         *InputCMD
-	Agent             sess.FalconSession
+	Session           sess.ISession
 }
 
 var PlayerMan *PlayerManager = &PlayerManager{players: make(map[uint64]*Player)}
