@@ -33,6 +33,7 @@ func connectHandler(_ uint8, msg proto.Message, req *sess.Req, agent sess.Falcon
 	case *net.TCPConn:
 		agent.SetAttribute(AttrPlayerId, connectC2S.GetPlayerId())
 		err = agent.SetConn(sess.TCPChannel, req.Conn)
+		playerAgent = agent
 	default:
 		err = errors.New("unknown communication channel")
 	}

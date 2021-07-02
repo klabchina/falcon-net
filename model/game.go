@@ -300,6 +300,7 @@ func (g *Game) doStart() {
 func (g *Game) doFirstFrame() bool {
 	allAssetOk := true
 	for _, p := range g.players {
+		log.Debugf("check do first frame player [%d] process [%d]", p.Id, p.LoadingProgress)
 		if p.LoadingProgress < 100 {
 			allAssetOk = false
 			break
