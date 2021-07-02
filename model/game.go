@@ -272,7 +272,12 @@ func (g *Game) InputCMD(input *proto2.InputCmdMsg_C2S, playerId uint64) error {
 
 // Cleanup 清理游戏
 func (g *Game) Cleanup() {
-
+	g.startTime = 0
+	g.state = Ready
+	g.randomSeed = 0
+	g.seats = nil
+	g.players = nil
+	g.frameData = nil
 }
 
 func (g *Game) doReady(p *Player) {
@@ -307,10 +312,11 @@ func (g *Game) doFirstFrame() bool {
 		}
 	}
 	if allAssetOk {
+		log.Debugf("send game start s2c msg id [%d]", proto2.ProtoSeq_GameStart_S2C)
 		g.Broadcast(
 			uint8(proto2.ProtoSeq_GameStart_S2C),
 			&proto2.GameStartMsg_S2C{TimeStamp: g.startTime, FrameID: 0},
-			sess.KCPChannel,
+			sess.TCPChannel,
 			0,
 		)
 	}
@@ -364,7 +370,10 @@ func (g *Game) Broadcast(msgId uint8, message proto.Message, channel sess.NetCha
 	for _, v := range g.players {
 		if v.IsOnline && v.Agent != nil {
 			if exclude == 0 || exclude != v.Agent.PlayerID() {
-				v.Agent.WriteMsg(msgId, message, channel)
+				err := v.Agent.WriteMsg(msgId, message, channel)
+				if err != nil {
+					log.Error(err)
+				}
 			}
 		}
 	}

@@ -31,7 +31,8 @@ func leaveRoomHandler(msgId uint8, msg proto.Message, _ *sess.Req, agent sess.Fa
 
 func inputCMDHandler(msgId uint8, msg proto.Message, req *sess.Req, agent sess.FalconSession) error {
 	inputMsg := msg.(*proto2.InputCmdMsg_C2S)
-	return model.RoomMan.RouteRoomMsg("", 0, msgId, inputMsg, agent)
+	roomId := agent.GetAttribute(sess.AttrRoomId).(uint64)
+	return model.RoomMan.RouteRoomMsg("", roomId, msgId, inputMsg, agent)
 }
 
 func process(msgId uint8, msg proto.Message, req *sess.Req, agent sess.FalconSession) error {
