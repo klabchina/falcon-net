@@ -129,7 +129,7 @@ message InputCmdMsg_C2S {
 
 //帧存储操作输入 UDP
 message InputData {
-    uint64 playerId = 1; //id
+    int32 seatIndex = 1;
     repeated int64 cmdList = 2; //操作序列
 }
 

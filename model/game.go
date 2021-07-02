@@ -347,7 +347,8 @@ func (g *Game) doGaming() {
 		}
 		pbInputs := make([]*proto2.InputData, 0)
 		for _, cmd := range g.frameData.data[frameIndex] {
-			pbInputs = append(pbInputs, &proto2.InputData{PlayerId: cmd.playerId, CmdList: cmd.cmd})
+			player := g.players[cmd.playerId]
+			pbInputs = append(pbInputs, &proto2.InputData{SeatIndex: int32(player.Idx), CmdList: cmd.cmd})
 		}
 		oneFrameData := &proto2.FrameData{FrameID: g.frameData.frameCount - uint32(i), Input: pbInputs}
 		frameMsgS2C.Frames = append(frameMsgS2C.Frames, oneFrameData)
