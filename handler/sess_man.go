@@ -2,7 +2,6 @@ package handler
 
 import (
 	"falcon-net/msg"
-	proto2 "falcon-net/proto"
 	"falcon-net/sess"
 	"fmt"
 	"github.com/golang/protobuf/proto"
@@ -28,7 +27,6 @@ type FalconSession struct {
 	dieOnce    sync.Once
 	inQ        chan *sess.Req
 	connMap    map[sess.NetChannel]net.Conn
-	onClose    func(session sess.ISession) error
 }
 
 func (s *FalconSession) PlayerID() uint64 {
@@ -49,8 +47,9 @@ func (s *FalconSession) Close() error {
 	})
 	if once {
 		var result error
+		//unregister session
+		SessionMan.UnRegister(s)
 		s.lock.Lock()
-		defer s.lock.Unlock()
 		for channel, conn := range s.connMap {
 			if conn != nil {
 				if err := conn.Close(); err != nil {
@@ -59,12 +58,7 @@ func (s *FalconSession) Close() error {
 			}
 			delete(s.connMap, channel)
 		}
-		if s.onClose != nil {
-			err := s.onClose(s)
-			if err != nil {
-				log.Error(err)
-			}
-		}
+		s.lock.Unlock()
 		return result
 	} else {
 		return errors.WithStack(io.ErrClosedPipe)
@@ -130,10 +124,14 @@ func (s *FalconSession) WriteMsgByReqConn(msgId uint8, content proto.Message, co
 }
 
 func (s *FalconSession) SetAttribute(key string, value interface{}) {
+	s.lock.Lock()
+	defer s.lock.Unlock()
 	s.attributes[key] = value
 }
 
 func (s *FalconSession) GetAttribute(key string) interface{} {
+	s.lock.RLock()
+	defer s.lock.RUnlock()
 	return s.attributes[key]
 }
 
@@ -147,6 +145,12 @@ func (s *FalconSession) SetConn(channel sess.NetChannel, conn net.Conn) error {
 	return nil
 }
 
+func (s *FalconSession) GetConn(channel sess.NetChannel) net.Conn {
+	s.lock.RLock()
+	defer s.lock.RUnlock()
+	return s.connMap[channel]
+}
+
 func (s *FalconSession) OnReq(req *sess.Req) error {
 	select {
 	case <-s.die:
@@ -156,15 +160,8 @@ func (s *FalconSession) OnReq(req *sess.Req) error {
 	}
 }
 
-func (s *FalconSession) IsAnonymous() bool {
-	s.lock.RLock()
-	defer s.lock.RUnlock()
-	_, ok := s.attributes[AttrPlayerId]
-	return !ok
-}
-
-func (s *FalconSession) SetOnClose(onClose func(session sess.ISession) error) {
-	s.onClose = onClose
+func (s *FalconSession) ID() string {
+	return s.id
 }
 
 func NewSession() sess.ISession {
@@ -175,13 +172,6 @@ func NewSession() sess.ISession {
 		attributes: make(map[string]interface{}),
 		connMap:    make(map[sess.NetChannel]net.Conn),
 	}
-	session.SetOnClose(func(session sess.ISession) error {
-		roomId := session.GetAttribute(sess.AttrRoomId)
-		if roomId != nil {
-			sessionClosed(uint8(proto2.ProtoSeq_InnerSessionClosed_C2S), nil, nil, session)
-		}
-		return nil
-	})
 	return session
 }
 
@@ -201,8 +191,8 @@ func InitSessionMan() {
 }
 
 func (sm *FalconSessionManage) GetSessionByRemote(remoteAddr string) sess.ISession {
-	sm.lock.Lock()
-	defer sm.lock.Unlock()
+	sm.lock.RLock()
+	defer sm.lock.RUnlock()
 	playerId := sm.addrMapping[remoteAddr]
 	if playerId == 0 {
 		return nil
@@ -212,8 +202,8 @@ func (sm *FalconSessionManage) GetSessionByRemote(remoteAddr string) sess.ISessi
 }
 
 func (sm *FalconSessionManage) GetSessionByPlayer(playerId uint64) sess.ISession {
-	sm.lock.Lock()
-	defer sm.lock.Unlock()
+	sm.lock.RLock()
+	defer sm.lock.RUnlock()
 	return sm.sessions[playerId]
 }
 
@@ -222,4 +212,20 @@ func (sm *FalconSessionManage) RegisterSession(remoteAddr string, playerId uint6
 	defer sm.lock.Unlock()
 	sm.addrMapping[remoteAddr] = playerId
 	sm.sessions[playerId] = session
+}
+
+func (sm *FalconSessionManage) UnRegister(session sess.ISession) {
+	sm.lock.Lock()
+	defer sm.lock.Unlock()
+	playerId := session.GetAttribute(AttrPlayerId)
+	if playerId != nil {
+		delete(sm.sessions, playerId.(uint64))
+	}
+	channels := []sess.NetChannel{sess.TCPChannel, sess.KCPChannel, sess.UDPChannel}
+	for _, v := range channels {
+		conn := session.GetConn(v)
+		if conn != nil {
+			delete(sm.addrMapping, conn.RemoteAddr().String())
+		}
+	}
 }

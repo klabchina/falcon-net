@@ -6,7 +6,6 @@ import (
 	"falcon-net/sess"
 	"github.com/golang/protobuf/proto"
 	"github.com/pkg/errors"
-	log "github.com/sirupsen/logrus"
 	"github.com/xtaci/kcp-go"
 	"net"
 )
@@ -44,7 +43,6 @@ func connectHandler(_ uint8, msg proto.Message, req *sess.Req, agent sess.ISessi
 			&proto2.ConnectMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok},
 			req.Conn)
 	} else {
-		log.Info(err)
 		return agent.WriteMsgByReqConn(
 			uint8(proto2.ProtoSeq_Connect_S2C),
 			&proto2.ConnectMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL},

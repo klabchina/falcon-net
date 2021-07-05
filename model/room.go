@@ -12,8 +12,8 @@ import (
 const (
 	FrameRate   = 15                      //房间帧率
 	TickTimer   = time.Second / FrameRate //心跳Timer
-	TimeoutTime = time.Minute * 60        //超时时间
-	InQueueSize = 256                     //房间消息最大值
+	TimeoutTime = time.Minute * 10        //房间超时时间
+	InQueueSize = 256                     //房间队列消息最大值
 )
 
 // Room 战斗房间
@@ -25,6 +25,9 @@ type Room struct {
 	SecretKey string
 	die       chan struct{}
 	msgQ      chan *GameMsg
+	seats     map[int]uint64
+	players   map[uint64]*Player
+	lock      sync.Mutex //房间同步锁
 	Game      *Game
 }
 
@@ -36,6 +39,8 @@ func NewRoom(name string, playerAgent sess.ISession, randomSeed int32) *Room {
 		RoomID:    rand.Uint64(),
 		die:       make(chan struct{}),
 		msgQ:      make(chan *GameMsg, InQueueSize),
+		seats:     make(map[int]uint64),
+		players:   make(map[uint64]*Player),
 		TimeStamp: time.Now().Unix(),
 		SecretKey: "test_room",
 	}
@@ -46,7 +51,10 @@ func NewRoom(name string, playerAgent sess.ISession, randomSeed int32) *Room {
 
 // HasPlayer 是否有这个player
 func (r *Room) HasPlayer(id uint64) bool {
-	return r.Game.HashPlayer(id)
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	player, ok := r.players[id]
+	return player != nil && ok
 }
 
 func (r *Room) OnJoinGame(id, pid uint64) {

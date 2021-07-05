@@ -61,18 +61,14 @@ type Game struct {
 	startTime  int64
 	randomSeed int32
 	state      GameState
-	seats      map[int]uint64
-	players    map[uint64]*Player
 	frameData  *FrameData
-	listener   gameListener
+	room       *Room
 }
 
 // NewGame 构造游戏
 func NewGame(id uint64, playerAgent sess.ISession, randomSeed int32, listener gameListener) *Game {
 	g := &Game{
 		id:         id,
-		seats:      make(map[int]uint64),
-		players:    make(map[uint64]*Player),
 		startTime:  time.Now().Unix(),
 		state:      Ready,
 		randomSeed: randomSeed,

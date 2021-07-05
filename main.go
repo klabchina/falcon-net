@@ -173,7 +173,6 @@ func main() {
 			log.Println("parityshard", c.Int("parityshard"))
 			if c.String("c") != "" {
 				//TODO only load config from json
-
 			}
 			//setup net param
 			config := &sess.Config{
@@ -306,34 +305,45 @@ func checkError(err error) {
 // | 2B size | 1B msgID |     DATA       |
 func handleClient(conn net.Conn, c *sess.Config) {
 	defer utils.PrintPanicStack()
-	// anonymous agent
-	anonymousSession := handler.NewSession()
+	// 会话session
+	session := handler.NewSession()
 	defer func() {
-		_ = anonymousSession.Close()
+		_ = session.Close()
 	}()
 	// run agent logic
-	go anonymousSession.Run()
-	_, isRawUDP := conn.(*rawudp.RawUDPSession)
-	if isRawUDP {
+	go session.Run()
+	netChannel := sess.UNKNOWN
+	switch conn.(type) {
+	case *net.TCPConn:
+		netChannel = sess.TCPChannel
+	case *kcp.UDPSession:
+		netChannel = sess.KCPChannel
+	case *rawudp.RawUDPSession:
+		netChannel = sess.UDPChannel
+	default:
+		log.Errorf("unknown channel %v", conn)
+	}
+	if netChannel == sess.UDPChannel {
 		// is raw udp session
 		for {
 			// solve dead link problem:
-			// physical disconnection without any communcation between client and server
+			// physical disconnection without any communication between client and server
 			// will cause the read to block FOREVER, so a timeout is a rescue.
 			_ = conn.SetReadDeadline(time.Now().Add(time.Second * 120))
 			// raw udp，不做任何可靠性处理，由上层应用处理消息丢失
 			packet := make([]byte, readBuffer)
 			n, err := conn.Read(packet)
 			if err != nil {
-				log.Warningf("read udp packet failed, ip:%v reason:%v size:%v", conn.RemoteAddr(), err, n)
+				log.Warningf("read udp packet failed, ip:%v reason:%v size:%v channel:%d",
+					conn.RemoteAddr(), err, n, netChannel)
 				return
 			}
 			payload := packet[2:n]
-			playerSession := handler.SessionMan.GetSessionByRemote(conn.RemoteAddr().String())
-			if playerSession == nil {
-				playerSession = anonymousSession
+			mainSession := handler.SessionMan.GetSessionByRemote(conn.RemoteAddr().String())
+			if mainSession == nil {
+				mainSession = session
 			}
-			err = playerSession.OnReq(&sess.Req{Payload: payload, Conn: conn, C: c})
+			err = mainSession.OnReq(&sess.Req{Payload: payload, Conn: conn, C: c, FromChannel: netChannel})
 			if err != nil {
 				return
 			}
@@ -347,7 +357,8 @@ func handleClient(conn net.Conn, c *sess.Config) {
 			// read 2B header read payload failed
 			n, err := io.ReadFull(conn, header)
 			if err != nil {
-				log.Warningf("read header failed, ip:%v reason:%v size:%v", conn.RemoteAddr(), err, n)
+				log.Warningf("read header failed, ip:%v reason:%v size:%v channel:%d",
+					conn.RemoteAddr(), err, n, netChannel)
 				return
 			}
 			size := binary.BigEndian.Uint16(header)
@@ -355,14 +366,15 @@ func handleClient(conn net.Conn, c *sess.Config) {
 			payload := make([]byte, size)
 			n, err = io.ReadFull(conn, payload)
 			if err != nil {
-				log.Warningf("read payload failed, ip:%v reason:%v size:%v", conn.RemoteAddr(), err, n)
+				log.Warningf("read payload failed, ip:%v reason:%v size:%v channel:%d",
+					conn.RemoteAddr(), err, n, netChannel)
 				return
 			}
-			playerSession := handler.SessionMan.GetSessionByRemote(conn.RemoteAddr().String())
-			if playerSession == nil {
-				playerSession = anonymousSession
+			mainSession := handler.SessionMan.GetSessionByRemote(conn.RemoteAddr().String())
+			if mainSession == nil {
+				mainSession = session
 			}
-			err = playerSession.OnReq(&sess.Req{Payload: payload, Conn: conn, C: c})
+			err = mainSession.OnReq(&sess.Req{Payload: payload, Conn: conn, C: c, FromChannel: netChannel})
 			if err != nil {
 				return
 			}

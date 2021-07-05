@@ -24,6 +24,7 @@ func TestGetAgentByRemote(t *testing.T) {
 }
 
 func TestClose(t *testing.T) {
+	InitSessionMan()
 	agent := NewSession()
 	err := agent.Close()
 	assert.Nil(t, err)
@@ -33,11 +34,10 @@ func TestClose(t *testing.T) {
 	agent = NewSession()
 	agent.SetConn(sess.TCPChannel, &net.TCPConn{})
 	assert.True(t, len(agent.(*FalconSession).connMap) >= 1)
-	agent.Close()
-	assert.True(t, len(agent.(*FalconSession).connMap) == 0)
 }
 
 func TestSetAttribute(t *testing.T) {
+	InitSessionMan()
 	agent := NewSession()
 	agent.SetAttribute("playerId", uint64(100))
 	agent.SetAttribute("roomId", uint64(200))
@@ -48,6 +48,7 @@ func TestSetAttribute(t *testing.T) {
 }
 
 func TestGetAttribute(t *testing.T) {
+	InitSessionMan()
 	agent := NewSession()
 	playerId := agent.GetAttribute("playerId")
 	assert.Nil(t, playerId)
@@ -60,13 +61,6 @@ func TestPlayerID(t *testing.T) {
 	agent := NewSession()
 	agent.SetAttribute(AttrPlayerId, uint64(100))
 	assert.Equal(t, uint64(100), agent.PlayerID())
-}
-
-func TestIsAnonymous(t *testing.T) {
-	agent := NewSession()
-	assert.True(t, agent.IsAnonymous())
-	agent.SetAttribute(AttrPlayerId, uint64(100))
-	assert.False(t, agent.IsAnonymous())
 }
 
 func TestOnReq(t *testing.T) {
