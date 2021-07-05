@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"falcon-net/model"
 	"falcon-net/msg"
+	proto2 "falcon-net/proto"
 	"falcon-net/sess"
 	"fmt"
 	"github.com/golang/protobuf/proto"
@@ -57,6 +59,12 @@ func (s *FalconSession) Close() error {
 				}
 			}
 			delete(s.connMap, channel)
+		}
+		//handle room clean thing
+		roomID := s.attributes[sess.AttrRoomId]
+		if roomID != nil {
+			model.RoomMan.RouteRoomMsg("", roomID.(uint64),
+				uint8(proto2.ProtoSeq_InnerSessionClosed_C2S), nil, s)
 		}
 		s.lock.Unlock()
 		return result

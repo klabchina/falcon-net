@@ -42,7 +42,7 @@ func (m *RoomManager) CreateRoom(name string, playerAgent sess.ISession, randomS
 	r = NewRoom(name, playerAgent, randomSeed)
 	m.room[r.RoomID] = r
 	m.nameDict[r.Name] = r.RoomID
-	r.Game.PlayerJoin(playerAgent)
+	r.playerJoin(playerAgent)
 	go func() {
 		defer func() {
 			m.rw.Lock()

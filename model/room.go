@@ -1,19 +1,26 @@
 package model
 
 import (
+	proto2 "falcon-net/proto"
 	"falcon-net/sess"
+	"fmt"
+	"github.com/golang/protobuf/proto"
 	"github.com/pkg/errors"
 	l4g "github.com/sirupsen/logrus"
+	log "github.com/sirupsen/logrus"
 	"math/rand"
 	"sync"
 	"time"
 )
 
 const (
-	FrameRate   = 15                      //房间帧率
-	TickTimer   = time.Second / FrameRate //心跳Timer
-	TimeoutTime = time.Minute * 10        //房间超时时间
-	InQueueSize = 256                     //房间队列消息最大值
+	FrameRate                 = 15                      //房间帧率
+	TickTimer                 = time.Second / FrameRate //心跳Timer
+	TimeoutTime               = time.Minute * 10        //房间超时时间
+	InQueueSize               = 256                     //房间队列消息最大值
+	MaxReadyTime        int64 = 20                      //准备阶段最长时间，如果超过这个时间没人连进来直接关闭游戏
+	MaxPlayer                 = 1                       //游戏最多人数
+	kMaxFrameDataPerMsg       = 3                       //每个消息包最多包含多少个帧数据
 )
 
 // Room 战斗房间
@@ -57,22 +64,6 @@ func (r *Room) HasPlayer(id uint64) bool {
 	return player != nil && ok
 }
 
-func (r *Room) OnJoinGame(id, pid uint64) {
-	l4g.Warnf("[room(%d)] onJoinGame %d", id, pid)
-}
-func (r *Room) OnGameStart(id uint64) {
-	l4g.Warnf("[room(%d)] onGameStart", id)
-}
-
-func (r *Room) OnLeaveGame(id, pid uint64) {
-	l4g.Warnf("[room(%d)] onLeaveGame %d", id, pid)
-}
-
-func (r *Room) OnGameOver(id uint64) {
-	l4g.Warnf("[room(%d)] onGameOver", id)
-	r.wg.Add(1)
-}
-
 func (r *Room) OnMessage(msg *GameMsg) error {
 	select {
 	case <-r.die:
@@ -100,8 +91,8 @@ func (r *Room) Run() {
 LOOP:
 	for {
 		select {
-		case msg4Game := <-r.msgQ:
-			r.Game.ProcessMsg(msg4Game)
+		case wrapMsg := <-r.msgQ:
+			r.ProcessMsg(wrapMsg)
 		case <-tickerTick.C:
 			if !r.Game.Tick(time.Now().Unix()) {
 				l4g.Infof("[room(%d)] tick over", r.RoomID)
@@ -126,4 +117,249 @@ LOOP:
 func (r *Room) Stop() {
 	close(r.die)
 	r.wg.Wait()
+}
+
+// ProcessMsg 处理消息
+func (r *Room) ProcessMsg(msg *GameMsg) {
+	switch proto2.ProtoSeq(msg.Msg.MsgId) {
+	case proto2.ProtoSeq_JoinRoom_C2S:
+		seat, err := r.playerJoin(msg.PlayerSession)
+		if err != nil {
+			msg.PlayerSession.WriteMsg(
+				uint8(proto2.ProtoSeq_JoinRoom_S2C),
+				&proto2.JoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL},
+				sess.TCPChannel,
+			)
+		} else {
+			msg.PlayerSession.WriteMsg(
+				uint8(proto2.ProtoSeq_JoinRoom_S2C),
+				&proto2.JoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, Room: CreateRoomDTO(r)},
+				sess.TCPChannel,
+			)
+			player := r.getPlayerBySeat(seat)
+			playerDTO := &proto2.PlayerDTO{PlayerId: player.Id,
+				Process:   player.LoadingProgress,
+				SeatIndex: int32(player.Idx), IsReady: player.IsReady}
+			r.broadcast(
+				uint8(proto2.ProtoSeq_OnJoinRoom_S2C),
+				&proto2.OnJoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, Player: playerDTO},
+				sess.TCPChannel,
+				msg.PlayerSession.PlayerID(),
+			)
+		}
+	case proto2.ProtoSeq_LeaveRoom_C2S:
+		playerId, left := r.leaveRoom(msg.PlayerSession.PlayerID())
+		if left {
+			r.broadcast(
+				uint8(proto2.ProtoSeq_LeaveRoom_S2C),
+				&proto2.LeaveRoomS2C{ErrorCode: proto2.ErrorCode_ERR_Ok, PlayerId: playerId},
+				sess.TCPChannel,
+				0,
+			)
+			msg.PlayerSession.WriteMsg(uint8(proto2.ProtoSeq_LeaveRoom_S2C),
+				&proto2.LeaveRoomS2C{ErrorCode: proto2.ErrorCode_ERR_Ok, PlayerId: 0},
+				sess.TCPChannel,
+			)
+		} else {
+			log.Errorf("leave room failed")
+		}
+	case proto2.ProtoSeq_Ready_C2S:
+		player, err := r.handleReady(msg.PlayerSession.PlayerID())
+		if err != nil {
+			log.Error()
+			return
+		}
+		r.broadcast(
+			uint8(proto2.ProtoSeq_Ready_S2C),
+			&proto2.ReadyMsg_S2C{IsReady: player.IsReady, PlayerId: player.Id},
+			sess.TCPChannel, player.Id,
+		)
+	case proto2.ProtoSeq_Input_C2S:
+		err := r.inputCMD(msg.Msg.PbMsg.(*proto2.InputCmdMsg_C2S), msg.PlayerSession.PlayerID())
+		if err != nil {
+			log.Error(err)
+			return
+		}
+	case proto2.ProtoSeq_SyncFrame_C2S:
+	case proto2.ProtoSeq_Result_C2S:
+	case proto2.ProtoSeq_Progress_C2S:
+		c2sMsg := msg.Msg.PbMsg.(*proto2.ProgressMsg_C2S)
+		player, err := r.handleProcess(c2sMsg.GetPro(), msg.PlayerSession.PlayerID())
+		if err != nil {
+			log.Error(err)
+			return
+		}
+		r.broadcast(
+			uint8(proto2.ProtoSeq_Progress_S2C),
+			&proto2.ProgressMsg_S2C{Pro: player.LoadingProgress, PlayerId: player.Id},
+			sess.TCPChannel, player.Id,
+		)
+	case proto2.ProtoSeq_InnerSessionClosed_C2S:
+		r.onSessionClosed(msg.PlayerSession)
+	}
+}
+
+//加入房间
+func (r *Room) playerJoin(session sess.ISession) (int, error) {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	if len(r.seats) >= MaxPlayer {
+		return -1, fmt.Errorf("game players is full. current player count:%d", len(r.seats))
+	}
+	for i := 0; i < MaxPlayer; i++ {
+		_, exist := r.seats[i]
+		if !exist {
+			r.seats[i] = session.PlayerID()
+			r.players[session.PlayerID()] = &Player{
+				Id:                session.PlayerID(),
+				Idx:               i,
+				IsOnline:          true,
+				LoadingProgress:   0,
+				LastHeartbeatTime: time.Now().Unix(),
+				SendFrameCount:    0,
+				Session:           session,
+			}
+			session.SetAttribute(sess.AttrRoomId, r.RoomID)
+			return i, nil
+		}
+	}
+	return -1, errors.New("player join failed")
+}
+
+//LeaveRoom 离开房间
+func (r *Room) leaveRoom(id uint64) (uint64, bool) {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	p, ok := r.players[id]
+	if !ok {
+		return 0, false
+	}
+	delete(r.players, id)
+	delete(r.seats, p.Idx)
+	p.Session.SetAttribute(sess.AttrRoomId, nil)
+	return p.Id, true
+}
+
+func (r *Room) getPlayerBySeat(seat int) *Player {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	id := r.seats[seat]
+	if id != 0 {
+		return r.players[id]
+	}
+	return nil
+}
+
+func (r *Room) broadcast(msgId uint8, message proto.Message, channel sess.NetChannel, exclude uint64) {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	//遍历所有用户
+	for _, v := range r.players {
+		if v.IsOnline && v.Session != nil {
+			if exclude == 0 || exclude != v.Session.PlayerID() {
+				err := v.Session.WriteMsg(msgId, message, channel)
+				if err != nil {
+					log.Error(err)
+				}
+			}
+		}
+	}
+}
+
+func (r *Room) handleReady(playerId uint64) (*Player, error) {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	player := r.players[playerId]
+	if player == nil {
+		return nil, fmt.Errorf("player [%d] is not exist in this game", playerId)
+	}
+	player.IsReady = !player.IsReady
+	return player, nil
+}
+
+func (r *Room) inputCMD(input *proto2.InputCmdMsg_C2S, playerId uint64) error {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	player := r.players[playerId]
+	if player == nil {
+		return fmt.Errorf("player [%d] isn't in this game", playerId)
+	}
+	player.LastInput = &InputCMD{
+		playerId: playerId,
+		cmd:      input.GetCmdList(),
+		lastTime: time.Now().Unix(),
+	}
+	return nil
+}
+
+func (r *Room) handleProcess(process int32, playerId uint64) (*Player, error) {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	player := r.players[playerId]
+	if player == nil {
+		return nil, fmt.Errorf("player [%d] is not exist in this game", playerId)
+	}
+	player.LoadingProgress = process
+	return player, nil
+}
+
+func (r *Room) checkAllReady() bool {
+	if len(r.players) != MaxPlayer {
+		return false
+	}
+	for _, p := range r.players {
+		if !p.IsReady {
+			return false
+		}
+	}
+	return true
+}
+
+func (r *Room) getOnlinePlayerCount() int {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	count := 0
+	for _, v := range r.players {
+		if v.IsOnline && v.Session != nil {
+			count++
+		}
+	}
+	return count
+}
+
+func (r *Room) canDoFirstFrame() bool {
+	if len(r.players) < MaxPlayer {
+		return false
+	}
+	for _, p := range r.players {
+		log.Debugf("check do first frame player [%d] process [%d]", p.Id, p.LoadingProgress)
+		if p.LoadingProgress < 100 {
+			return false
+		}
+	}
+	return true
+}
+
+func (r *Room) onSessionClosed(session sess.ISession) {
+	player := r.players[session.PlayerID()]
+	player.IsOnline = false
+	player.Session = nil
+}
+
+func CreateRoomDTO(r *Room) *proto2.RoomDTO {
+	roomDTO := &proto2.RoomDTO{}
+	roomDTO.Id = r.RoomID
+	roomDTO.Name = r.Name
+	roomDTO.RandomSeed = r.Game.GetRandSeed()
+	roomDTO.MaxPlayer = MaxPlayer
+	for _, player := range r.players {
+		playerDTO := &proto2.PlayerDTO{
+			PlayerId:  player.Id,
+			Process:   player.LoadingProgress,
+			SeatIndex: int32(player.Idx),
+			IsReady:   player.IsReady,
+		}
+		roomDTO.Players = append(roomDTO.Players, playerDTO)
+	}
+	return roomDTO
 }
