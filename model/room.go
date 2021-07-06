@@ -357,6 +357,7 @@ func (r *Room) onSessionClosed(session sess.ISession) {
 	player := r.players[session.PlayerID()]
 	player.IsOnline = false
 	player.Session = nil
+	r.leaveRoom(player.Id)
 }
 
 func (r *Room) handleResult(playerId uint64, isWin bool) {
