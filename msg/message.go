@@ -56,6 +56,8 @@ func InitMessageCoder() {
 	coder.registerEncoding((*proto2.GameStartMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_GameStart_S2C))
 	//ready
 	coder.registerEncoding((*proto2.ReadyMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_Ready_S2C))
+	// result
+	coder.registerDecoding((uint8)(proto2.ProtoSeq_Result_C2S), (*proto2.ResultMsg_C2S)(nil))
 	MsgCoder = coder
 }
 

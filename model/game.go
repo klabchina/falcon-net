@@ -4,6 +4,7 @@ import (
 	"falcon-net/msg"
 	proto2 "falcon-net/proto"
 	"falcon-net/sess"
+	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 
 	"sync"
@@ -26,13 +27,6 @@ const (
 	kBadNetworkThreshold        = 2             //这个时间段没有收到心跳包认为他网络很差，不再持续给发包(网络层的读写时间设置的比较长，客户端要求的方案)
 )
 
-type gameListener interface {
-	OnJoinGame(uint64, uint64)
-	OnGameStart(uint64)
-	OnLeaveGame(uint64, uint64)
-	OnGameOver(uint64)
-}
-
 type GameMsg struct {
 	Msg           *msg.Message
 	PlayerSession sess.ISession
@@ -47,6 +41,19 @@ type InputCMD struct {
 type FrameData struct {
 	frameCount uint32
 	data       [][]*InputCMD
+}
+
+func (f *FrameData) CreateFrameDataDTO(frameIndex uint32, players map[uint64]*Player) (*proto2.FrameData, error) {
+	if frameIndex < 1 || frameIndex > f.frameCount {
+		return nil, errors.Errorf("frame index %d out of index", frameIndex)
+	}
+	index := int(frameIndex) - 1
+	pbInputs := make([]*proto2.InputData, 0)
+	for _, cmd := range f.data[index] {
+		player := players[cmd.playerId]
+		pbInputs = append(pbInputs, &proto2.InputData{SeatIndex: int32(player.Idx), CmdList: cmd.cmd})
+	}
+	return &proto2.FrameData{FrameID: frameIndex, Input: pbInputs}, nil
 }
 
 // Game 一局游戏
@@ -186,19 +193,30 @@ func (g *Game) doGaming() {
 	//广播数据帧
 	frameMsgS2C := &proto2.FrameMsg_S2C{}
 	for i := 0; i < kMaxFrameDataPerMsg; i++ {
-		frameIndex := int(g.frameData.frameCount) - i - 1
-		if frameIndex < 0 {
+		frameIndex := int(g.frameData.frameCount) - i
+		if frameIndex < 1 {
 			break
 		}
-		pbInputs := make([]*proto2.InputData, 0)
-		for _, cmd := range g.frameData.data[frameIndex] {
-			player := g.room.players[cmd.playerId]
-			pbInputs = append(pbInputs, &proto2.InputData{SeatIndex: int32(player.Idx), CmdList: cmd.cmd})
+		frameData, err := g.frameData.CreateFrameDataDTO(uint32(frameIndex), g.room.players)
+		if err == nil {
+			frameMsgS2C.Frames = append(frameMsgS2C.Frames, frameData)
 		}
-		oneFrameData := &proto2.FrameData{FrameID: g.frameData.frameCount - uint32(i), Input: pbInputs}
-		frameMsgS2C.Frames = append(frameMsgS2C.Frames, oneFrameData)
 	}
 	g.room.broadcast(uint8(proto2.ProtoSeq_Frame_S2C), frameMsgS2C, sess.UDPChannel, 0)
+}
+
+func (g *Game) getFrameData(frameCounts []uint32) ([]*proto2.FrameData, error) {
+	frameData := make([]*proto2.FrameData, 0)
+	for _, v := range frameCounts {
+		if v < 1 || int(v) > len(g.frameData.data) {
+			return nil, errors.Errorf("frame count %d out of index", v)
+		}
+		data, err := g.frameData.CreateFrameDataDTO(v, g.room.players)
+		if err == nil {
+			frameData = append(frameData, data)
+		}
+	}
+	return frameData, nil
 }
 
 func (g *Game) doGameOver() {

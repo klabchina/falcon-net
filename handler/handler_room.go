@@ -5,6 +5,7 @@ import (
 	proto2 "falcon-net/proto"
 	"falcon-net/sess"
 	"github.com/golang/protobuf/proto"
+	"github.com/pkg/errors"
 	"math/rand"
 )
 
@@ -43,10 +44,21 @@ func process(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession)
 
 func ready(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
 	roomId := agent.GetAttribute(sess.AttrRoomId).(uint64)
-	return model.RoomMan.RouteRoomMsg("", roomId, msgId, nil, agent)
+	return model.RoomMan.RouteRoomMsg("", roomId, msgId, msg, agent)
 }
 
-func sessionClosed(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
+func syncFrames(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
+	if msg == nil {
+		return errors.New("sync frame c2s must be not nil")
+	}
 	roomId := agent.GetAttribute(sess.AttrRoomId).(uint64)
-	return model.RoomMan.RouteRoomMsg("", roomId, msgId, nil, agent)
+	return model.RoomMan.RouteRoomMsg("", roomId, msgId, msg, agent)
+}
+
+func doResult(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
+	if msg == nil {
+		return errors.New("result c2s must be not nil")
+	}
+	roomId := agent.GetAttribute(sess.AttrRoomId).(uint64)
+	return model.RoomMan.RouteRoomMsg("", roomId, msgId, msg, agent)
 }

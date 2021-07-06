@@ -181,7 +181,20 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 			return
 		}
 	case proto2.ProtoSeq_SyncFrame_C2S:
+		c2sMsg := msg.Msg.PbMsg.(*proto2.SyncFrameMsg_C2S)
+		frames, err := r.Game.getFrameData(c2sMsg.GetFrameIds())
+		if err != nil {
+			log.Error(err)
+			return
+		}
+		msg.PlayerSession.WriteMsg(
+			uint8(proto2.ProtoSeq_SyncFrame_S2C),
+			&proto2.SyncFrameMsg_S2C{Frames: frames},
+			sess.TCPChannel,
+		)
 	case proto2.ProtoSeq_Result_C2S:
+		c2sMsg := msg.Msg.PbMsg.(*proto2.ResultMsg_C2S)
+		log.Infof("result:%s", c2sMsg)
 	case proto2.ProtoSeq_Progress_C2S:
 		c2sMsg := msg.Msg.PbMsg.(*proto2.ProgressMsg_C2S)
 		player, err := r.handleProcess(c2sMsg.GetPro(), msg.PlayerSession.PlayerID())
@@ -344,6 +357,10 @@ func (r *Room) onSessionClosed(session sess.ISession) {
 	player := r.players[session.PlayerID()]
 	player.IsOnline = false
 	player.Session = nil
+}
+
+func (r *Room) handleResult(playerId uint64, isWin bool) {
+
 }
 
 func CreateRoomDTO(r *Room) *proto2.RoomDTO {

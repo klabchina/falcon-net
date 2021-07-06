@@ -153,8 +153,7 @@ message ResultMsg_C2S {
 
 //补帧请求 KCP or TCP
 message SyncFrameMsg_C2S {
-    uint32 frameBegin = 1;
-    uint32 frameEnd = 2;
+    repeated uint32 frameIds = 1;
 }
 
 message SyncFrameMsg_S2C {
