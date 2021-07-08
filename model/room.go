@@ -195,6 +195,7 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 	case proto2.ProtoSeq_Result_C2S:
 		c2sMsg := msg.Msg.PbMsg.(*proto2.ResultMsg_C2S)
 		log.Infof("result:%s", c2sMsg)
+		r.handleResult(msg.PlayerSession.PlayerID(), c2sMsg.IsPlayerWin)
 	case proto2.ProtoSeq_Progress_C2S:
 		c2sMsg := msg.Msg.PbMsg.(*proto2.ProgressMsg_C2S)
 		player, err := r.handleProcess(c2sMsg.GetPro(), msg.PlayerSession.PlayerID())

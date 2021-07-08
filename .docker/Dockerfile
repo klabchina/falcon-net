@@ -7,7 +7,6 @@ RUN go mod download \
   && GOOS=linux GOARCH=amd64 go build -o falcon-net .
 
 FROM alpine:3.13
-ENV ARTIFACT_NAME=game-server-1.0-SNAPSHOT-all.jar
 ENV APP_HOME=/usr/app/
 WORKDIR $APP_HOME
 COPY --from=TEMP_BUILD_IMAGE $APP_HOME/falcon-net falcon-net
