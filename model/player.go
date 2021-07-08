@@ -5,6 +5,11 @@ import (
 	"sync"
 )
 
+type Result struct {
+	PlayerId uint64
+	Win      bool
+}
+
 type Player struct {
 	Id                uint64
 	Idx               int
@@ -15,6 +20,7 @@ type Player struct {
 	SendFrameCount    uint32
 	LastInput         *InputCMD
 	Session           sess.ISession
+	Result            *Result
 }
 
 var PlayerMan *PlayerManager = &PlayerManager{players: make(map[uint64]*Player)}

@@ -91,7 +91,7 @@ func (g *Game) Tick(now int64) bool {
 				g.state = Start
 			}
 		} else {
-			if g.room.getOnlinePlayerCount() > 0 && g.room.getOnlinePlayerCount() == MaxPlayer {
+			if g.room.getOnlinePlayerCount() > 0 {
 				g.doStart()
 				g.state = Start
 				log.Warnf("[game(%d)] force start game because ready state is timeout ", g.id)
@@ -150,6 +150,14 @@ func (g *Game) Cleanup() {
 	g.state = Ready
 	g.randomSeed = 0
 	g.frameData = nil
+	for _, p := range g.room.players {
+		p.LoadingProgress = 0
+		p.IsReady = false
+		p.SendFrameCount = 0
+		p.LastHeartbeatTime = 0
+		p.LastInput = nil
+		p.Result = nil
+	}
 }
 
 func (g *Game) doStart() {
@@ -228,7 +236,15 @@ func (g *Game) doReconnect(p *Player) {
 }
 
 func (g *Game) checkOver() bool {
-	return false
+	for _, p := range g.room.players {
+		if !p.IsReady {
+			return false
+		}
+		if p.Result == nil {
+			return false
+		}
+	}
+	return true
 }
 
 func (g *Game) isTimeout() bool {

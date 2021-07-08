@@ -35,6 +35,7 @@ func InitMessageCoder() {
 	coder.registerDecoding((uint8)(proto2.ProtoSeq_CreateRoom_C2S), (*proto2.CreateRoomMsg_C2S)(nil))
 	coder.registerEncoding((*proto2.CreateRoomMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_CreateRoom_S2C))
 	// join room
+	coder.registerDecoding((uint8)(proto2.ProtoSeq_JoinRoom_C2S), (*proto2.JoinRoomMsg_C2S)(nil))
 	coder.registerEncoding((*proto2.JoinRoomMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_JoinRoom_S2C))
 	coder.registerEncoding((*proto2.OnJoinRoomMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_OnJoinRoom_S2C))
 	// leave room

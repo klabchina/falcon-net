@@ -18,8 +18,8 @@ const (
 	TickTimer                 = time.Second / FrameRate //心跳Timer
 	TimeoutTime               = time.Minute * 10        //房间超时时间
 	InQueueSize               = 256                     //房间队列消息最大值
-	MaxReadyTime        int64 = 20                      //准备阶段最长时间，如果超过这个时间没人连进来直接关闭游戏
-	MaxPlayer                 = 1                       //游戏最多人数
+	MaxReadyTime        int64 = 120                     //准备阶段最长时间，如果超过这个时间没人连进来直接关闭游戏
+	MaxPlayer                 = 8                       //游戏最多人数
 	kMaxFrameDataPerMsg       = 3                       //每个消息包最多包含多少个帧数据
 )
 
@@ -78,7 +78,7 @@ func (r *Room) Run() {
 	r.wg.Add(1)
 	defer r.wg.Done()
 	defer func() {
-		r.Game.Cleanup()
+		r.cleanup()
 		l4g.Warnf("[room(%d)] quit! total time=[%d]", r.RoomID, time.Now().Unix()-r.TimeStamp)
 	}()
 	//心跳
@@ -227,6 +227,7 @@ func (r *Room) playerJoin(session sess.ISession) (int, error) {
 				Id:                session.PlayerID(),
 				Idx:               i,
 				IsOnline:          true,
+				IsReady:           false,
 				LoadingProgress:   0,
 				LastHeartbeatTime: time.Now().Unix(),
 				SendFrameCount:    0,
@@ -249,7 +250,9 @@ func (r *Room) leaveRoom(id uint64) (uint64, bool) {
 	}
 	delete(r.players, id)
 	delete(r.seats, p.Idx)
-	p.Session.SetAttribute(sess.AttrRoomId, nil)
+	if p.Session != nil {
+		p.Session.SetAttribute(sess.AttrRoomId, nil)
+	}
 	return p.Id, true
 }
 
@@ -270,6 +273,7 @@ func (r *Room) broadcast(msgId uint8, message proto.Message, channel sess.NetCha
 	for _, v := range r.players {
 		if v.IsOnline && v.Session != nil {
 			if exclude == 0 || exclude != v.Session.PlayerID() {
+				log.Infof("write msg id:%d,msg content:%v", msgId, message)
 				err := v.Session.WriteMsg(msgId, message, channel)
 				if err != nil {
 					log.Error(err)
@@ -317,9 +321,6 @@ func (r *Room) handleProcess(process int32, playerId uint64) (*Player, error) {
 }
 
 func (r *Room) checkAllReady() bool {
-	if len(r.players) != MaxPlayer {
-		return false
-	}
 	for _, p := range r.players {
 		if !p.IsReady {
 			return false
@@ -341,10 +342,10 @@ func (r *Room) getOnlinePlayerCount() int {
 }
 
 func (r *Room) canDoFirstFrame() bool {
-	if len(r.players) < MaxPlayer {
-		return false
-	}
 	for _, p := range r.players {
+		if !p.IsReady {
+			return false
+		}
 		log.Debugf("check do first frame player [%d] process [%d]", p.Id, p.LoadingProgress)
 		if p.LoadingProgress < 100 {
 			return false
@@ -361,7 +362,8 @@ func (r *Room) onSessionClosed(session sess.ISession) {
 }
 
 func (r *Room) handleResult(playerId uint64, isWin bool) {
-
+	player := r.players[playerId]
+	player.Result = &Result{playerId, isWin}
 }
 
 func CreateRoomDTO(r *Room) *proto2.RoomDTO {
@@ -380,4 +382,12 @@ func CreateRoomDTO(r *Room) *proto2.RoomDTO {
 		roomDTO.Players = append(roomDTO.Players, playerDTO)
 	}
 	return roomDTO
+}
+
+func (r *Room) cleanup() {
+	r.players = nil
+	r.seats = nil
+	r.SecretKey = ""
+	r.Name = ""
+	r.Game = nil
 }

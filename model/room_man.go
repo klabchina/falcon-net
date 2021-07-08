@@ -66,16 +66,15 @@ func (m *RoomManager) RouteRoomMsg(name string, roomId uint64, msgId uint8, pbMs
 	if room == nil && roomId != 0 {
 		room = m.GetRoom(roomId)
 	}
-	r := m.GetRoom(roomId)
-	if r == nil {
-		log.Errorf("room is not exist, room id:%d", roomId)
-		return fmt.Errorf("room is not exist, room id:%d", roomId)
+	if room == nil {
+		log.Errorf("room is not exist, room id:%d room name:%s", roomId, name)
+		return fmt.Errorf("room is not exist, room id:%d room name:%s", roomId, name)
 	}
 	gameMsg := GameMsg{
 		Msg:           &msg.Message{MsgId: msgId, PbMsg: pbMsg},
 		PlayerSession: playerAgent,
 	}
-	return r.OnMessage(&gameMsg)
+	return room.OnMessage(&gameMsg)
 }
 
 // GetRoom 获得房间
