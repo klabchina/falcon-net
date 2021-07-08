@@ -110,15 +110,22 @@ func (c *StdMessageCoder) Encode(msgId uint8, msg proto.Message) ([]byte, error)
 }
 
 func (c *StdMessageCoder) Decode(packet []byte) (*Message, error) {
-	if len(packet) == 1 {
-		return &Message{MsgId: packet[0], PbMsg: nil}, nil
-	}
 	msgId := packet[0]
 	msgType, ok := c._decodingMap[msgId]
-	if !ok {
-		return nil, fmt.Errorf("the req payload contains msg body, but decoding map has no corresponding msg type, msg id:%d", msgId)
+	if len(packet) == 1 {
+		if ok {
+			msg := reflect.New(msgType.Elem()).Interface().(proto.Message)
+			return &Message{MsgId: msgId, PbMsg: msg}, nil
+		} else {
+			return &Message{MsgId: packet[0], PbMsg: nil}, nil
+		}
+	} else {
+		if ok {
+			msg := reflect.New(msgType.Elem()).Interface().(proto.Message)
+			proto.Unmarshal(packet[1:], msg)
+			return &Message{MsgId: msgId, PbMsg: msg}, nil
+		} else {
+			return nil, fmt.Errorf("the req payload contains msg body, but decoding map has no corresponding msg type, msg id:%d", msgId)
+		}
 	}
-	msg := reflect.New(msgType.Elem()).Interface().(proto.Message)
-	proto.Unmarshal(packet[1:], msg)
-	return &Message{MsgId: msgId, PbMsg: msg}, nil
 }
