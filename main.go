@@ -27,6 +27,10 @@ const (
 func main() {
 	rand.Seed(int64(time.Now().Nanosecond()))
 	log.SetLevel(log.DebugLevel)
+	log.SetFormatter(&log.TextFormatter{
+		DisableColors: true,
+		FullTimestamp: true,
+	})
 	// to catch all uncaught panic
 	defer utils.PrintPanicStack()
 	// open profiling
