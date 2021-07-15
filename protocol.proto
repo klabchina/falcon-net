@@ -124,6 +124,7 @@ message ProgressMsg_S2C {
 
 //上传序列帧
 message InputCmdMsg_C2S {
+    uint32 clientFrameId   = 1;
     repeated int64 cmdList = 2; //操作序列
     uint32 receiveMaxFrame = 3; //玩家收到的最大的帧
 }
@@ -131,7 +132,8 @@ message InputCmdMsg_C2S {
 //帧存储操作输入 UDP
 message InputData {
     int32 seatIndex = 1;
-    repeated int64 cmdList = 2; //操作序列
+    uint32 clientFrameId   = 2;
+    repeated int64 cmdList = 3; //操作序列
 }
 
 //帧数据

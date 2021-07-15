@@ -33,9 +33,10 @@ type GameMsg struct {
 }
 
 type InputCMD struct {
-	playerId uint64
-	cmd      []int64
-	lastTime int64
+	playerId      uint64
+	cmd           []int64
+	lastTime      int64
+	clientFrameId uint32
 }
 
 type FrameData struct {
@@ -51,7 +52,7 @@ func (f *FrameData) CreateFrameDataDTO(frameIndex uint32, players map[uint64]*Pl
 	pbInputs := make([]*proto2.InputData, 0)
 	for _, cmd := range f.data[index] {
 		player := players[cmd.playerId]
-		pbInputs = append(pbInputs, &proto2.InputData{SeatIndex: int32(player.Idx), CmdList: cmd.cmd})
+		pbInputs = append(pbInputs, &proto2.InputData{SeatIndex: int32(player.Idx), CmdList: cmd.cmd, ClientFrameId: cmd.clientFrameId})
 	}
 	return &proto2.FrameData{FrameID: frameIndex, Input: pbInputs}, nil
 }
