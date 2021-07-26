@@ -16,6 +16,7 @@ import (
 	"math/rand"
 	"net"
 	"net/http"
+	_ "net/http/pprof"
 	"os"
 	"time"
 )
@@ -282,6 +283,8 @@ func kcpServer(c *sess.Config) {
 
 func rawUdpServer(c *sess.Config) {
 	l, err := rawudp.ListenWithOptions(c.RawUdpListen)
+	l.SetReadBuffer(c.KcpSockBuf)
+	l.SetWriteBuffer(c.KcpSockBuf)
 	if err != nil {
 		checkError(err)
 	}

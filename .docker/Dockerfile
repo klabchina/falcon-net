@@ -6,9 +6,9 @@ COPY . .
 RUN go mod download \
   && GOOS=linux GOARCH=amd64 go build -o falcon-net .
 
-FROM alpine:3.13
-ENV APP_HOME=/usr/app/
-WORKDIR $APP_HOME
-COPY --from=TEMP_BUILD_IMAGE $APP_HOME/falcon-net falcon-net
-RUN chmod +x falcon-net
-ENTRYPOINT ["/usr/app/falcon-net"]
+#FROM alpine:3.13
+#ENV APP_HOME=/usr/app/
+#WORKDIR $APP_HOME
+#COPY --from=TEMP_BUILD_IMAGE $APP_HOME/falcon-net falcon-net
+#RUN chmod +x falcon-net
+#ENTRYPOINT ["/usr/app/falcon-net"]
