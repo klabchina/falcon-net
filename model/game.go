@@ -193,7 +193,7 @@ func (g *Game) doGaming() {
 		playerId := id
 		player := g.room.players[playerId]
 		if player != nil && player.LastInput != nil {
-			inputs = append(inputs, player.LastInput)
+			inputs = append(inputs, player.LastInput...)
 			player.LastInput = nil
 		}
 	}

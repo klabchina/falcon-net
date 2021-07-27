@@ -302,12 +302,12 @@ func (r *Room) inputCMD(input *proto2.InputCmdMsg_C2S, playerId uint64) error {
 	if player == nil {
 		return fmt.Errorf("player [%d] isn't in this game", playerId)
 	}
-	player.LastInput = &InputCMD{
+	player.LastInput = append(player.LastInput, &InputCMD{
 		playerId:      playerId,
 		cmd:           input.GetCmdList(),
 		lastTime:      time.Now().Unix(),
 		clientFrameId: input.GetClientFrameId(),
-	}
+	})
 	return nil
 }
 

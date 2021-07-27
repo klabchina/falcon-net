@@ -18,7 +18,7 @@ type Player struct {
 	LoadingProgress   int32
 	LastHeartbeatTime int64
 	SendFrameCount    uint32
-	LastInput         *InputCMD
+	LastInput         []*InputCMD
 	Session           sess.ISession
 	Result            *Result
 }
