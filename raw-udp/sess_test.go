@@ -103,7 +103,7 @@ func TestLosePacket(t *testing.T) {
 		for {
 			s.Write([]byte(strconv.Itoa(i)))
 			i++
-			if i == 50000 {
+			if i == 60000 {
 				close(die)
 				return
 			}
@@ -111,5 +111,5 @@ func TestLosePacket(t *testing.T) {
 	}()
 	<-die
 	time.Sleep(10 * time.Second)
-	log.Infof("Send packet 80000 but receive packets:%d", len(receiveAll))
+	log.Infof("Send packet 60000 but receive packets:%d", len(receiveAll))
 }

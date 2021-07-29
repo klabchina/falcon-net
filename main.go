@@ -283,8 +283,14 @@ func kcpServer(c *sess.Config) {
 
 func rawUdpServer(c *sess.Config) {
 	l, err := rawudp.ListenWithOptions(c.RawUdpListen)
-	l.SetReadBuffer(c.KcpSockBuf)
-	l.SetWriteBuffer(c.KcpSockBuf)
+	err = l.SetReadBuffer(c.KcpSockBuf)
+	if err != nil {
+		log.Error(err)
+	}
+	err = l.SetWriteBuffer(c.KcpSockBuf)
+	if err != nil {
+		log.Error(err)
+	}
 	if err != nil {
 		checkError(err)
 	}
