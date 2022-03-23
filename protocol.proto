@@ -32,6 +32,10 @@ enum ProtoSeq {
     LeaveRoom_C2S = 23;
     LeaveRoom_S2C = 24;
     GameStart_S2C = 26;
+    ChangeRoomInfo_C2S = 27; //房主更换房间信息
+    ChangeRoomInfo_S2C = 28;
+    GetRoomList_C2S = 29; //获取房间列表
+    GetRoomList_S2C = 30;
     InnerSessionClosed_C2S = 225;
     END = 255;
 }
@@ -62,6 +66,8 @@ message ConnectMsg_S2C {
 //创建房间
 message CreateRoomMsg_C2S {
     string name = 1;
+    int32 mapType = 2; //玩法类型
+    string mapSetting = 3; //地图配置id
 }
 
 message CreateRoomMsg_S2C {
@@ -162,6 +168,31 @@ message SyncFrameMsg_S2C {
     repeated FrameData frames = 1; //帧数据
 }
 
+//修改房间信息 房主only
+message ChangeRoomInfoMsg_C2S {
+    uint64 roomId = 1;
+    int32 mapType = 2; //玩法类型
+    string mapSetting = 3; //地图配置id
+}
+
+//广播 房间所有人
+message ChangeRoomInfoMsg_S2C {
+    ErrorCode errorCode = 1; //错误码
+    int32 mapType = 2; //玩法类型
+    string mapSetting = 3; //地图配置id
+}
+
+//获取房间列表
+message GetRoomListMsg_C2S {
+    int32 mapType = 1; //玩法类型
+    string mapSetting = 2; //地图配置id
+}
+
+//获取房间列表响应
+message GetRoomListMsg_S2C {
+    repeated RoomDTO rooms = 1; //房间列表 只需要 name 和 id mapType(方便之后过滤)即可 
+}
+
 message RoomDTO {
     string name = 1;
     uint64 id = 2;
@@ -169,6 +200,8 @@ message RoomDTO {
     int32 status = 4;
     int32 randomSeed = 5; //随机种子
     int32 maxPlayer = 6; //房间容许的最大数量
+    int32 mapType = 7; //玩法类型
+    string mapSetting = 8; //地图设置
 }
 
 message PlayerDTO {

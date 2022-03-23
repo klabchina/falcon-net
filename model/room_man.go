@@ -4,9 +4,10 @@ import (
 	"falcon-net/msg"
 	"falcon-net/sess"
 	"fmt"
+	"sync"
+
 	"github.com/golang/protobuf/proto"
 	log "github.com/sirupsen/logrus"
-	"sync"
 )
 
 // RoomManager 房间管理器
@@ -28,7 +29,7 @@ func InitRoomManager() {
 }
 
 // CreateRoom 创建房间
-func (m *RoomManager) CreateRoom(name string, playerAgent sess.ISession, randomSeed int32) (*Room, error) {
+func (m *RoomManager) CreateRoom(name string, mapType int32, mapSetting string, playerAgent sess.ISession, randomSeed int32) (*Room, error) {
 	m.rw.Lock()
 	defer m.rw.Unlock()
 	id, ok := m.nameDict[name]
@@ -39,7 +40,7 @@ func (m *RoomManager) CreateRoom(name string, playerAgent sess.ISession, randomS
 	if ok {
 		return nil, fmt.Errorf("room id[%d] exists", id)
 	}
-	r = NewRoom(name, playerAgent, randomSeed)
+	r = NewRoom(name, mapType, mapSetting, playerAgent, randomSeed)
 	m.room[r.RoomID] = r
 	m.nameDict[r.Name] = r.RoomID
 	r.playerJoin(playerAgent)

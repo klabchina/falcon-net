@@ -3,8 +3,9 @@ package handler
 import (
 	proto2 "falcon-net/proto"
 	"falcon-net/sess"
-	"github.com/golang/protobuf/proto"
 	"sync"
+
+	"github.com/golang/protobuf/proto"
 )
 
 type handlerFunc func(uint8, proto.Message, *sess.Req, sess.ISession) error
@@ -32,6 +33,7 @@ func InitHandlers() {
 	registerHandler(uint8(proto2.ProtoSeq_Heartbeat_C2S), heartbeatHandler)
 	registerHandler(uint8(proto2.ProtoSeq_CreateRoom_C2S), createRoomHandler)
 	registerHandler(uint8(proto2.ProtoSeq_JoinRoom_C2S), joinRoomHandler)
+	registerHandler(uint8(proto2.ProtoSeq_ChangeRoomInfo_C2S), changeRoomInfoHandler)
 	registerHandler(uint8(proto2.ProtoSeq_LeaveRoom_C2S), leaveRoomHandler)
 	registerHandler(uint8(proto2.ProtoSeq_Input_C2S), inputCMDHandler)
 	registerHandler(uint8(proto2.ProtoSeq_Ready_C2S), ready)

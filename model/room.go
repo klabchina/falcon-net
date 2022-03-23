@@ -4,13 +4,14 @@ import (
 	proto2 "falcon-net/proto"
 	"falcon-net/sess"
 	"fmt"
+	"math/rand"
+	"sync"
+	"time"
+
 	"github.com/golang/protobuf/proto"
 	"github.com/pkg/errors"
 	l4g "github.com/sirupsen/logrus"
 	log "github.com/sirupsen/logrus"
-	"math/rand"
-	"sync"
-	"time"
 )
 
 const (
@@ -25,31 +26,35 @@ const (
 
 // Room 战斗房间
 type Room struct {
-	wg        sync.WaitGroup
-	Name      string
-	RoomID    uint64
-	TimeStamp int64
-	SecretKey string
-	die       chan struct{}
-	msgQ      chan *GameMsg
-	seats     map[int]uint64
-	players   map[uint64]*Player
-	lock      sync.Mutex //房间同步锁
-	Game      *Game
+	wg         sync.WaitGroup
+	Name       string
+	RoomID     uint64
+	MapType    int32
+	MapSetting string
+	TimeStamp  int64
+	SecretKey  string
+	die        chan struct{}
+	msgQ       chan *GameMsg
+	seats      map[int]uint64
+	players    map[uint64]*Player
+	lock       sync.Mutex //房间同步锁
+	Game       *Game
 }
 
 // NewRoom 构造
-func NewRoom(name string, playerAgent sess.ISession, randomSeed int32) *Room {
+func NewRoom(name string, mapType int32, mapSetting string, playerAgent sess.ISession, randomSeed int32) *Room {
 	rand.Seed(time.Now().UnixNano())
 	r := &Room{
-		Name:      name,
-		RoomID:    rand.Uint64(),
-		die:       make(chan struct{}),
-		msgQ:      make(chan *GameMsg, InQueueSize),
-		seats:     make(map[int]uint64),
-		players:   make(map[uint64]*Player),
-		TimeStamp: time.Now().Unix(),
-		SecretKey: "test_room",
+		Name:       name,
+		RoomID:     rand.Uint64(),
+		MapType:    mapType,
+		MapSetting: mapSetting,
+		die:        make(chan struct{}),
+		msgQ:       make(chan *GameMsg, InQueueSize),
+		seats:      make(map[int]uint64),
+		players:    make(map[uint64]*Player),
+		TimeStamp:  time.Now().Unix(),
+		SecretKey:  "test_room",
 	}
 	//构建Game
 	r.Game = NewGame(r.RoomID, playerAgent, randomSeed, r)
@@ -163,6 +168,22 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 		} else {
 			log.Errorf("leave room failed")
 		}
+	case proto2.ProtoSeq_ChangeRoomInfo_C2S:
+		changeRoomInfoMsg := msg.Msg.PbMsg.(*proto2.ChangeRoomInfoMsg_C2S)
+		result := r.updateMapInfo(changeRoomInfoMsg.MapType, changeRoomInfoMsg.MapSetting, msg.PlayerSession.PlayerID())
+		if result {
+			r.broadcast(
+				uint8(proto2.ProtoSeq_ChangeRoomInfo_S2C),
+				&proto2.ChangeRoomInfoMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, MapType: changeRoomInfoMsg.MapType, MapSetting: changeRoomInfoMsg.MapSetting},
+				sess.TCPChannel, 0,
+			)
+		} else {
+			msg.PlayerSession.WriteMsg(uint8(proto2.ProtoSeq_ChangeRoomInfo_S2C),
+				&proto2.ChangeRoomInfoMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL},
+				sess.TCPChannel,
+			)
+		}
+
 	case proto2.ProtoSeq_Ready_C2S:
 		player, err := r.handleReady(msg.PlayerSession.PlayerID())
 		if err != nil {
@@ -239,6 +260,24 @@ func (r *Room) playerJoin(session sess.ISession) (int, error) {
 		}
 	}
 	return -1, errors.New("player join failed")
+}
+
+func (r *Room) updateMapInfo(mapType int32, mapSetting string, playerId uint64) bool {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	isRoomOwner := false
+	for _, v := range r.players {
+		if v.Idx == 0 && v.Id == playerId {
+			isRoomOwner = true
+		}
+	}
+
+	if isRoomOwner {
+		r.MapType = mapType
+		r.MapSetting = mapSetting
+		return true
+	}
+	return false
 }
 
 //LeaveRoom 离开房间
@@ -372,6 +411,8 @@ func CreateRoomDTO(r *Room) *proto2.RoomDTO {
 	roomDTO := &proto2.RoomDTO{}
 	roomDTO.Id = r.RoomID
 	roomDTO.Name = r.Name
+	roomDTO.MapType = r.MapType
+	roomDTO.MapSetting = r.MapSetting
 	roomDTO.RandomSeed = r.Game.GetRandSeed()
 	roomDTO.MaxPlayer = MaxPlayer
 	for _, player := range r.players {
