@@ -2,6 +2,7 @@ package model
 
 import (
 	"falcon-net/msg"
+	proto2 "falcon-net/proto"
 	"falcon-net/sess"
 	"fmt"
 	"sync"
@@ -76,6 +77,28 @@ func (m *RoomManager) RouteRoomMsg(name string, roomId uint64, msgId uint8, pbMs
 		PlayerSession: playerAgent,
 	}
 	return room.OnMessage(&gameMsg)
+}
+
+func (m *RoomManager) GetRoomList(mapType int32, playerAgent sess.ISession) {
+	m.rw.RLock()
+	defer m.rw.RUnlock()
+	roomList := m.GetRoomByType(mapType)
+	playerAgent.WriteMsg(uint8(proto2.ProtoSeq_GetRoomList_S2C),
+		&proto2.GetRoomListMsg_S2C{Rooms: roomList},
+		sess.TCPChannel)
+}
+
+func (m *RoomManager) GetRoomByType(t int32) []*proto2.RoomDTO {
+	m.rw.RLock()
+	defer m.rw.RUnlock()
+	var roomList []*proto2.RoomDTO
+	for _, r := range m.room {
+		_, isOpen := <-r.die
+		if isOpen && r.MapType == t {
+			roomList = append(roomList, CreateRoomDTO(r))
+		}
+	}
+	return roomList
 }
 
 // GetRoom 获得房间

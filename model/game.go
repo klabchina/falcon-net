@@ -4,6 +4,7 @@ import (
 	"falcon-net/msg"
 	proto2 "falcon-net/proto"
 	"falcon-net/sess"
+
 	"github.com/pkg/errors"
 	log "github.com/sirupsen/logrus"
 
@@ -66,6 +67,7 @@ type Game struct {
 	state      GameState
 	frameData  *FrameData
 	room       *Room
+	snapShot   *GameSnapShot
 }
 
 // NewGame 构造游戏
@@ -78,6 +80,7 @@ func NewGame(id uint64, playerAgent sess.ISession, randomSeed int32, room *Room)
 		frameData:  &FrameData{frameCount: 0, data: make([][]*InputCMD, 0)},
 		room:       room,
 	}
+	g.snapShot = NewGameSnapShot()
 	return g
 }
 

@@ -36,6 +36,8 @@ enum ProtoSeq {
     ChangeRoomInfo_S2C = 28;
     GetRoomList_C2S = 29; //获取房间列表
     GetRoomList_S2C = 30;
+    GameSnapShot_C2S = 31;
+    GameSnapShot_S2C = 32;
     InnerSessionClosed_C2S = 225;
     END = 255;
 }
@@ -83,6 +85,7 @@ message JoinRoomMsg_C2S {
 message JoinRoomMsg_S2C {
     ErrorCode errorCode = 1; //错误码
     RoomDTO room = 2;
+    SnapShotDto snapInfo = 3;   //快照
 }
 
 message OnJoinRoomMsg_S2C {
@@ -185,12 +188,21 @@ message ChangeRoomInfoMsg_S2C {
 //获取房间列表
 message GetRoomListMsg_C2S {
     int32 mapType = 1; //玩法类型
-    string mapSetting = 2; //地图配置id
 }
 
 //获取房间列表响应
 message GetRoomListMsg_S2C {
     repeated RoomDTO rooms = 1; //房间列表 只需要 name 和 id mapType(方便之后过滤)即可 
+}
+
+//快照
+message GameSnapShotMsg_C2S{
+    uint32 frameId = 1;
+    string snapInfo = 2;    //快照json
+}
+
+message GameSnapShotMsg_S2C{
+    ErrorCode errorCode = 1; //错误码
 }
 
 message RoomDTO {
@@ -209,4 +221,9 @@ message PlayerDTO {
     int32 seatIndex = 2;
     int32 process = 3;
     bool isReady = 4;
+}
+
+message SnapShotDto{
+    uint32 frameId = 1;
+    string snapInfo = 2;
 }

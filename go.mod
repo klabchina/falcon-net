@@ -22,4 +22,5 @@ require (
 	golang.org/x/net v0.0.0-20210420210106-798c2154c571
 	google.golang.org/protobuf v1.26.0
 	honnef.co/go/tools v0.0.0-20190523083050-ea95bdfd59fc
+	github.com/kr/pretty v0.1.0
 )

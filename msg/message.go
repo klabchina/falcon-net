@@ -45,6 +45,10 @@ func InitMessageCoder() {
 	// leave room
 	coder.registerDecoding((uint8)(proto2.ProtoSeq_LeaveRoom_C2S), (*proto2.LeaveRoomC2S)(nil))
 	coder.registerEncoding((*proto2.LeaveRoomS2C)(nil), (uint8)(proto2.ProtoSeq_LeaveRoom_S2C))
+
+	// get room list
+	coder.registerDecoding((uint8)(proto2.ProtoSeq_GetRoomList_C2S), (*proto2.GetRoomListMsg_C2S)(nil))
+	coder.registerEncoding((*proto2.GetRoomListMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_GetRoomList_S2C))
 	// start game
 	coder.registerEncoding((*proto2.StartMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_Start_S2C))
 	// input command

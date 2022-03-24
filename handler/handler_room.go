@@ -31,6 +31,12 @@ func changeRoomInfoHandler(msgId uint8, msg proto.Message, _ *sess.Req, agent se
 	return model.RoomMan.RouteRoomMsg("", changeRoomInfoMsg.RoomId, msgId, msg, agent)
 }
 
+func getRoomListHandler(msgId uint8, msg proto.Message, _ *sess.Req, agent sess.ISession) error {
+	info := msg.(*proto2.GetRoomListMsg_C2S)
+	model.RoomMan.GetRoomList(info.MapType, agent)
+	return nil
+}
+
 func leaveRoomHandler(msgId uint8, msg proto.Message, _ *sess.Req, agent sess.ISession) error {
 	leaveRoomMsg := msg.(*proto2.LeaveRoomC2S)
 	return model.RoomMan.RouteRoomMsg("", leaveRoomMsg.RoomId, msgId, leaveRoomMsg, agent)
@@ -62,6 +68,14 @@ func syncFrames(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISessi
 }
 
 func doResult(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
+	if msg == nil {
+		return errors.New("result c2s must be not nil")
+	}
+	roomId := agent.GetAttribute(sess.AttrRoomId).(uint64)
+	return model.RoomMan.RouteRoomMsg("", roomId, msgId, msg, agent)
+}
+
+func saveSnapShot(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
 	if msg == nil {
 		return errors.New("result c2s must be not nil")
 	}
