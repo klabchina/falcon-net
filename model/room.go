@@ -136,9 +136,13 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 				sess.TCPChannel,
 			)
 		} else {
+			joinS2C := &proto2.JoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, Room: CreateRoomDTO(r)}
+			if r.Game.snapShot.hasSnapShot() {
+				joinS2C.SnapInfo = r.Game.snapShot.GetSnapDto()
+			}
 			msg.PlayerSession.WriteMsg(
 				uint8(proto2.ProtoSeq_JoinRoom_S2C),
-				&proto2.JoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, Room: CreateRoomDTO(r)},
+				joinS2C,
 				sess.TCPChannel,
 			)
 			player := r.getPlayerBySeat(seat)

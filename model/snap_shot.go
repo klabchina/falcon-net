@@ -1,6 +1,8 @@
 package model
 
 import (
+	proto2 "falcon-net/proto"
+
 	log "github.com/sirupsen/logrus"
 )
 
@@ -24,7 +26,7 @@ func NewGameSnapShot() *GameSnapShot {
 }
 
 func (ss *GameSnapShot) hasSnapShot() bool {
-	return ss.CurrentSnapFrame == 0 || ss.CurrentSnapShot == ""
+	return ss.CurrentSnapFrame > 0 && ss.CurrentSnapShot != ""
 }
 
 func (ss *GameSnapShot) saveSnapShot(playerId uint64, frameId uint32, snap string) {
@@ -62,4 +64,12 @@ func (ss *GameSnapShot) updateHistory(playerId uint64, frameId uint32, snap stri
 	}
 
 	ss.SnapMap[frameId][playerId] = snap
+}
+
+func (ss *GameSnapShot) GetSnapDto() *proto2.SnapShotDTO {
+	snapShotDto := &proto2.SnapShotDTO{}
+	snapShotDto.FrameId = ss.CurrentSnapFrame
+	snapShotDto.SnapInfo = ss.CurrentSnapShot
+
+	return snapShotDto
 }

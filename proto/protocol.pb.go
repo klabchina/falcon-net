@@ -505,7 +505,7 @@ type JoinRoomMsg_S2C struct {
 
 	ErrorCode ErrorCode    `protobuf:"varint,1,opt,name=errorCode,proto3,enum=proto.ErrorCode" json:"errorCode,omitempty"` //错误码
 	Room      *RoomDTO     `protobuf:"bytes,2,opt,name=room,proto3" json:"room,omitempty"`
-	SnapInfo  *SnapShotDto `protobuf:"bytes,3,opt,name=snapInfo,proto3" json:"snapInfo,omitempty"` //快照
+	SnapInfo  *SnapShotDTO `protobuf:"bytes,3,opt,name=snapInfo,proto3" json:"snapInfo,omitempty"` //快照
 }
 
 func (x *JoinRoomMsg_S2C) Reset() {
@@ -554,7 +554,7 @@ func (x *JoinRoomMsg_S2C) GetRoom() *RoomDTO {
 	return nil
 }
 
-func (x *JoinRoomMsg_S2C) GetSnapInfo() *SnapShotDto {
+func (x *JoinRoomMsg_S2C) GetSnapInfo() *SnapShotDTO {
 	if x != nil {
 		return x.SnapInfo
 	}
@@ -1874,7 +1874,7 @@ func (x *PlayerDTO) GetIsReady() bool {
 	return false
 }
 
-type SnapShotDto struct {
+type SnapShotDTO struct {
 	state         protoimpl.MessageState
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
@@ -1883,8 +1883,8 @@ type SnapShotDto struct {
 	SnapInfo string `protobuf:"bytes,2,opt,name=snapInfo,proto3" json:"snapInfo,omitempty"`
 }
 
-func (x *SnapShotDto) Reset() {
-	*x = SnapShotDto{}
+func (x *SnapShotDTO) Reset() {
+	*x = SnapShotDTO{}
 	if protoimpl.UnsafeEnabled {
 		mi := &file_protocol_proto_msgTypes[29]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1892,13 +1892,13 @@ func (x *SnapShotDto) Reset() {
 	}
 }
 
-func (x *SnapShotDto) String() string {
+func (x *SnapShotDTO) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SnapShotDto) ProtoMessage() {}
+func (*SnapShotDTO) ProtoMessage() {}
 
-func (x *SnapShotDto) ProtoReflect() protoreflect.Message {
+func (x *SnapShotDTO) ProtoReflect() protoreflect.Message {
 	mi := &file_protocol_proto_msgTypes[29]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1910,19 +1910,19 @@ func (x *SnapShotDto) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SnapShotDto.ProtoReflect.Descriptor instead.
-func (*SnapShotDto) Descriptor() ([]byte, []int) {
+// Deprecated: Use SnapShotDTO.ProtoReflect.Descriptor instead.
+func (*SnapShotDTO) Descriptor() ([]byte, []int) {
 	return file_protocol_proto_rawDescGZIP(), []int{29}
 }
 
-func (x *SnapShotDto) GetFrameId() uint32 {
+func (x *SnapShotDTO) GetFrameId() uint32 {
 	if x != nil {
 		return x.FrameId
 	}
 	return 0
 }
 
-func (x *SnapShotDto) GetSnapInfo() string {
+func (x *SnapShotDTO) GetSnapInfo() string {
 	if x != nil {
 		return x.SnapInfo
 	}
@@ -1967,7 +1967,7 @@ var file_protocol_proto_rawDesc = []byte{
 	0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x2e, 0x52, 0x6f, 0x6f, 0x6d, 0x44, 0x54, 0x4f, 0x52, 0x04,
 	0x72, 0x6f, 0x6f, 0x6d, 0x12, 0x2e, 0x0a, 0x08, 0x73, 0x6e, 0x61, 0x70, 0x49, 0x6e, 0x66, 0x6f,
 	0x18, 0x03, 0x20, 0x01, 0x28, 0x0b, 0x32, 0x12, 0x2e, 0x70, 0x72, 0x6f, 0x74, 0x6f, 0x2e, 0x53,
-	0x6e, 0x61, 0x70, 0x53, 0x68, 0x6f, 0x74, 0x44, 0x74, 0x6f, 0x52, 0x08, 0x73, 0x6e, 0x61, 0x70,
+	0x6e, 0x61, 0x70, 0x53, 0x68, 0x6f, 0x74, 0x44, 0x54, 0x4f, 0x52, 0x08, 0x73, 0x6e, 0x61, 0x70,
 	0x49, 0x6e, 0x66, 0x6f, 0x22, 0x6d, 0x0a, 0x11, 0x4f, 0x6e, 0x4a, 0x6f, 0x69, 0x6e, 0x52, 0x6f,
 	0x6f, 0x6d, 0x4d, 0x73, 0x67, 0x5f, 0x53, 0x32, 0x43, 0x12, 0x2e, 0x0a, 0x09, 0x65, 0x72, 0x72,
 	0x6f, 0x72, 0x43, 0x6f, 0x64, 0x65, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0e, 0x32, 0x10, 0x2e, 0x70,
@@ -2094,7 +2094,7 @@ var file_protocol_proto_rawDesc = []byte{
 	0x18, 0x03, 0x20, 0x01, 0x28, 0x05, 0x52, 0x07, 0x70, 0x72, 0x6f, 0x63, 0x65, 0x73, 0x73, 0x12,
 	0x18, 0x0a, 0x07, 0x69, 0x73, 0x52, 0x65, 0x61, 0x64, 0x79, 0x18, 0x04, 0x20, 0x01, 0x28, 0x08,
 	0x52, 0x07, 0x69, 0x73, 0x52, 0x65, 0x61, 0x64, 0x79, 0x22, 0x43, 0x0a, 0x0b, 0x53, 0x6e, 0x61,
-	0x70, 0x53, 0x68, 0x6f, 0x74, 0x44, 0x74, 0x6f, 0x12, 0x18, 0x0a, 0x07, 0x66, 0x72, 0x61, 0x6d,
+	0x70, 0x53, 0x68, 0x6f, 0x74, 0x44, 0x54, 0x4f, 0x12, 0x18, 0x0a, 0x07, 0x66, 0x72, 0x61, 0x6d,
 	0x65, 0x49, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x0d, 0x52, 0x07, 0x66, 0x72, 0x61, 0x6d, 0x65,
 	0x49, 0x64, 0x12, 0x1a, 0x0a, 0x08, 0x73, 0x6e, 0x61, 0x70, 0x49, 0x6e, 0x66, 0x6f, 0x18, 0x02,
 	0x20, 0x01, 0x28, 0x09, 0x52, 0x08, 0x73, 0x6e, 0x61, 0x70, 0x49, 0x6e, 0x66, 0x6f, 0x2a, 0xdc,
@@ -2193,7 +2193,7 @@ var file_protocol_proto_goTypes = []interface{}{
 	(*GameSnapShotMsg_S2C)(nil),   // 28: proto.GameSnapShotMsg_S2C
 	(*RoomDTO)(nil),               // 29: proto.RoomDTO
 	(*PlayerDTO)(nil),             // 30: proto.PlayerDTO
-	(*SnapShotDto)(nil),           // 31: proto.SnapShotDto
+	(*SnapShotDTO)(nil),           // 31: proto.SnapShotDTO
 }
 var file_protocol_proto_depIdxs = []int32{
 	1,  // 0: proto.ConnectMsg_S2C.errorCode:type_name -> proto.ErrorCode
@@ -2201,7 +2201,7 @@ var file_protocol_proto_depIdxs = []int32{
 	29, // 2: proto.CreateRoomMsg_S2C.room:type_name -> proto.RoomDTO
 	1,  // 3: proto.JoinRoomMsg_S2C.errorCode:type_name -> proto.ErrorCode
 	29, // 4: proto.JoinRoomMsg_S2C.room:type_name -> proto.RoomDTO
-	31, // 5: proto.JoinRoomMsg_S2C.snapInfo:type_name -> proto.SnapShotDto
+	31, // 5: proto.JoinRoomMsg_S2C.snapInfo:type_name -> proto.SnapShotDTO
 	1,  // 6: proto.OnJoinRoomMsg_S2C.errorCode:type_name -> proto.ErrorCode
 	30, // 7: proto.OnJoinRoomMsg_S2C.player:type_name -> proto.PlayerDTO
 	1,  // 8: proto.LeaveRoomS2C.errorCode:type_name -> proto.ErrorCode
@@ -2575,7 +2575,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[29].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*SnapShotDto); i {
+			switch v := v.(*SnapShotDTO); i {
 			case 0:
 				return &v.state
 			case 1:

@@ -85,7 +85,7 @@ message JoinRoomMsg_C2S {
 message JoinRoomMsg_S2C {
     ErrorCode errorCode = 1; //错误码
     RoomDTO room = 2;
-    SnapShotDto snapInfo = 3;   //快照
+    SnapShotDTO snapInfo = 3;   //快照
 }
 
 message OnJoinRoomMsg_S2C {
@@ -223,7 +223,7 @@ message PlayerDTO {
     bool isReady = 4;
 }
 
-message SnapShotDto{
+message SnapShotDTO{
     uint32 frameId = 1;
     string snapInfo = 2;
 }
