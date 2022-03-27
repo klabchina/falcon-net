@@ -213,7 +213,14 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 		}
 	case proto2.ProtoSeq_SyncFrame_C2S:
 		c2sMsg := msg.Msg.PbMsg.(*proto2.SyncFrameMsg_C2S)
-		frames, err := r.Game.getFrameData(c2sMsg.GetFrameIds())
+		var frames []*proto2.FrameData
+		var err error
+		if len(c2sMsg.GetFrameIds()) > 0 {
+			frames, err = r.Game.getFrameData(c2sMsg.GetFrameIds())
+		} else {
+			frames, err = r.Game.getFrameDataBySe(c2sMsg.GetFrameStart(), c2sMsg.GetFrameEnd())
+		}
+
 		if err != nil {
 			log.Error(err)
 			return
@@ -425,6 +432,7 @@ func CreateRoomDTO(r *Room) *proto2.RoomDTO {
 	roomDTO.MapSetting = r.MapSetting
 	roomDTO.RandomSeed = r.Game.GetRandSeed()
 	roomDTO.MaxPlayer = MaxPlayer
+	roomDTO.Status = int32(r.Game.state)
 	for _, player := range r.players {
 		playerDTO := &proto2.PlayerDTO{
 			PlayerId:  player.Id,

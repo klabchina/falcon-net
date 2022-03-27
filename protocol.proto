@@ -165,6 +165,8 @@ message ResultMsg_C2S {
 //补帧请求 KCP or TCP
 message SyncFrameMsg_C2S {
     repeated uint32 frameIds = 1;
+    uint32 frameStart   = 2;        //支持 start/end方式拉帧数据
+    uint32 frameEnd     = 3;
 }
 
 message SyncFrameMsg_S2C {

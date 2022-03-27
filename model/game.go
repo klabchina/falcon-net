@@ -231,6 +231,20 @@ func (g *Game) getFrameData(frameCounts []uint32) ([]*proto2.FrameData, error) {
 	return frameData, nil
 }
 
+func (g *Game) getFrameDataBySe(start uint32, end uint32) ([]*proto2.FrameData, error) {
+	frameData := make([]*proto2.FrameData, 0)
+	for i := start; i < end; i++ {
+		if i < 1 || int(i) > len(g.frameData.data) {
+			return nil, errors.Errorf("frame count %d out of index", i)
+		}
+		data, err := g.frameData.CreateFrameDataDTO(i, g.room.players)
+		if err == nil {
+			frameData = append(frameData, data)
+		}
+	}
+	return frameData, nil
+}
+
 func (g *Game) doGameOver() {
 
 }

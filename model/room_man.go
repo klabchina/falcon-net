@@ -93,8 +93,8 @@ func (m *RoomManager) GetRoomByType(t int32) []*proto2.RoomDTO {
 	defer m.rw.RUnlock()
 	var roomList []*proto2.RoomDTO
 	for _, r := range m.room {
-		_, isOpen := <-r.die
-		if isOpen && r.MapType == t {
+		isOpen := r.Game.state != Stop && r.Game.state != Over
+		if isOpen && (r.MapType == t || t == 0) {
 			roomList = append(roomList, CreateRoomDTO(r))
 		}
 	}
