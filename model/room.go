@@ -258,24 +258,32 @@ func (r *Room) playerJoin(session sess.ISession) (int, error) {
 	if len(r.seats) >= MaxPlayer {
 		return -1, fmt.Errorf("game players is full. current player count:%d", len(r.seats))
 	}
-	for i := 0; i < MaxPlayer; i++ {
-		_, exist := r.seats[i]
-		if !exist {
-			r.seats[i] = session.PlayerID()
-			r.players[session.PlayerID()] = &Player{
-				Id:                session.PlayerID(),
-				Idx:               i,
-				IsOnline:          true,
-				IsReady:           false,
-				LoadingProgress:   0,
-				LastHeartbeatTime: time.Now().Unix(),
-				SendFrameCount:    0,
-				Session:           session,
+	roomPlayer, existPlayer := r.players[session.PlayerID()]
+	if existPlayer {
+		roomPlayer.IsOnline = true
+		roomPlayer.Session = session
+		return roomPlayer.Idx, nil
+	} else {
+		for i := 0; i < MaxPlayer; i++ {
+			_, exist := r.seats[i]
+			if !exist {
+				r.seats[i] = session.PlayerID()
+				r.players[session.PlayerID()] = &Player{
+					Id:                session.PlayerID(),
+					Idx:               i,
+					IsOnline:          true,
+					IsReady:           false,
+					LoadingProgress:   0,
+					LastHeartbeatTime: time.Now().Unix(),
+					SendFrameCount:    0,
+					Session:           session,
+				}
+				session.SetAttribute(sess.AttrRoomId, r.RoomID)
+				return i, nil
 			}
-			session.SetAttribute(sess.AttrRoomId, r.RoomID)
-			return i, nil
 		}
 	}
+
 	return -1, errors.New("player join failed")
 }
 
@@ -416,7 +424,10 @@ func (r *Room) onSessionClosed(session sess.ISession) {
 	player := r.players[session.PlayerID()]
 	player.IsOnline = false
 	player.Session = nil
-	r.leaveRoom(player.Id)
+	if r.Game.state == Ready {
+		// 游戏开始后 断线 认为玩家还是在房间 只是待机
+		r.leaveRoom(player.Id)
+	}
 }
 
 func (r *Room) handleResult(playerId uint64, isWin bool) {
