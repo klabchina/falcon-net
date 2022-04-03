@@ -90,9 +90,14 @@ func (g *Game) Tick(now int64) bool {
 	case Ready:
 		delta := now - g.startTime
 		if delta < MaxReadyTime {
-			if g.room.checkAllReady() {
-				g.doStart()
-				g.state = Start
+			if g.room.getOnlinePlayerCount() > 0 {
+				if g.room.checkAllReady() {
+					g.doStart()
+					g.state = Start
+				}
+			} else {
+				//玩家已退光
+				return false
 			}
 		} else {
 			if g.room.getOnlinePlayerCount() > 0 {
@@ -233,7 +238,7 @@ func (g *Game) getFrameData(frameCounts []uint32) ([]*proto2.FrameData, error) {
 
 func (g *Game) getFrameDataBySe(start uint32, end uint32) ([]*proto2.FrameData, error) {
 	frameData := make([]*proto2.FrameData, 0)
-	for i := start; i < end; i++ {
+	for i := start; i <= end; i++ {
 		if i < 1 || int(i) > len(g.frameData.data) {
 			return nil, errors.Errorf("frame count %d out of index", i)
 		}

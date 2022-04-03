@@ -261,6 +261,7 @@ func (r *Room) playerJoin(session sess.ISession) (int, error) {
 	if existPlayer {
 		roomPlayer.IsOnline = true
 		roomPlayer.Session = session
+		session.SetAttribute(sess.AttrRoomId, r.RoomID)
 		return roomPlayer.Idx, nil
 	} else {
 		for i := 0; i < MaxPlayer; i++ {
