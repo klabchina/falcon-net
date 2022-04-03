@@ -10,7 +10,6 @@ import (
 
 	"github.com/golang/protobuf/proto"
 	"github.com/pkg/errors"
-	l4g "github.com/sirupsen/logrus"
 	log "github.com/sirupsen/logrus"
 )
 
@@ -84,7 +83,7 @@ func (r *Room) Run() {
 	defer r.wg.Done()
 	defer func() {
 		r.cleanup()
-		l4g.Warnf("[room(%d)] quit! total time=[%d]", r.RoomID, time.Now().Unix()-r.TimeStamp)
+		log.Warnf("[room(%d)] quit! total time=[%d]", r.RoomID, time.Now().Unix()-r.TimeStamp)
 	}()
 	//心跳
 	tickerTick := time.NewTicker(TickTimer)
@@ -92,7 +91,7 @@ func (r *Room) Run() {
 	//超时timer
 	timeoutTimer := time.NewTimer(TimeoutTime)
 	defer timeoutTimer.Stop()
-	l4g.Infof("[room(%d)] running...", r.RoomID)
+	log.Infof("[room(%d)] running...", r.RoomID)
 LOOP:
 	for {
 		select {
@@ -100,20 +99,20 @@ LOOP:
 			r.ProcessMsg(wrapMsg)
 		case <-tickerTick.C:
 			if !r.Game.Tick(time.Now().Unix()) {
-				l4g.Infof("[room(%d)] tick over", r.RoomID)
+				log.Infof("[room(%d)] tick over", r.RoomID)
 				//用来标起退出for循环，不标记的话，则退出case
 				break LOOP
 			}
 		case <-r.die:
-			l4g.Errorf("[room(%d)] force exit", r.RoomID)
+			log.Errorf("[room(%d)] force exit", r.RoomID)
 			return
 		case <-timeoutTimer.C:
-			l4g.Errorf("[room(%d)] time out", r.RoomID)
+			log.Errorf("[room(%d)] time out", r.RoomID)
 			return
 		}
 	}
 	r.Game.Close()
-	l4g.Infof("[room(%d)] quiting...", r.RoomID)
+	log.Infof("[room(%d)] quiting...", r.RoomID)
 	waitMoment := time.NewTimer(time.Second * 3)
 	<-waitMoment.C
 }
