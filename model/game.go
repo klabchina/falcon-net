@@ -41,6 +41,7 @@ type InputCMD struct {
 }
 
 type FrameData struct {
+	snapIndex  uint32 //当前快照帧索引
 	frameCount uint32
 	data       [][]*InputCMD
 }
@@ -49,7 +50,7 @@ func (f *FrameData) CreateFrameDataDTO(frameIndex uint32, players map[uint64]*Pl
 	if frameIndex < 1 || frameIndex > f.frameCount {
 		return nil, errors.Errorf("frame index %d out of index", frameIndex)
 	}
-	index := int(frameIndex) - 1
+	index := int(frameIndex) - 1 - int(f.snapIndex)
 	pbInputs := make([]*proto2.InputData, 0)
 	for _, cmd := range f.data[index] {
 		player := players[cmd.playerId]
@@ -60,7 +61,7 @@ func (f *FrameData) CreateFrameDataDTO(frameIndex uint32, players map[uint64]*Pl
 
 // Game 一局游戏
 type Game struct {
-	lock       sync.Mutex //游戏同步锁
+	lock       sync.RWMutex //游戏同步锁
 	id         uint64
 	startTime  int64
 	randomSeed int32
@@ -77,7 +78,7 @@ func NewGame(id uint64, playerAgent sess.ISession, randomSeed int32, room *Room)
 		startTime:  time.Now().Unix(),
 		state:      Ready,
 		randomSeed: randomSeed,
-		frameData:  &FrameData{frameCount: 0, data: make([][]*InputCMD, 0)},
+		frameData:  &FrameData{snapIndex: 0, frameCount: 0, data: make([][]*InputCMD, 0)},
 		room:       room,
 	}
 	g.snapShot = NewGameSnapShot()
@@ -225,7 +226,7 @@ func (g *Game) doGaming() {
 func (g *Game) getFrameData(frameCounts []uint32) ([]*proto2.FrameData, error) {
 	frameData := make([]*proto2.FrameData, 0)
 	for _, v := range frameCounts {
-		if v < 1 || int(v) > len(g.frameData.data) {
+		if v < 1 || v > g.frameData.frameCount {
 			return nil, errors.Errorf("frame count %d out of index", v)
 		}
 		data, err := g.frameData.CreateFrameDataDTO(v, g.room.players)
@@ -239,7 +240,7 @@ func (g *Game) getFrameData(frameCounts []uint32) ([]*proto2.FrameData, error) {
 func (g *Game) getFrameDataBySe(start uint32, end uint32) ([]*proto2.FrameData, error) {
 	frameData := make([]*proto2.FrameData, 0)
 	for i := start; i <= end; i++ {
-		if i < 1 || int(i) > len(g.frameData.data) {
+		if i < 1 || i > g.frameData.frameCount {
 			return nil, errors.Errorf("frame count %d out of index", i)
 		}
 		data, err := g.frameData.CreateFrameDataDTO(i, g.room.players)
@@ -248,6 +249,17 @@ func (g *Game) getFrameDataBySe(start uint32, end uint32) ([]*proto2.FrameData, 
 		}
 	}
 	return frameData, nil
+}
+
+func (g *Game) clearFrame(frameId uint32) {
+	delFrameIdx := frameId - kMaxFrameDataPerMsg
+	if g.frameData.snapIndex < delFrameIdx {
+		g.lock.RLock()
+		defer g.lock.RUnlock()
+		delCount := delFrameIdx - g.frameData.snapIndex
+		g.frameData.snapIndex = delFrameIdx
+		g.frameData.data = g.frameData.data[delCount:]
+	}
 }
 
 func (g *Game) doGameOver() {

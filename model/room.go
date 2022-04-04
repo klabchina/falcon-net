@@ -189,6 +189,7 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 	case proto2.ProtoSeq_GameSnapShot_C2S:
 		snapShot := msg.Msg.PbMsg.(*proto2.GameSnapShotMsg_C2S)
 		r.Game.snapShot.saveSnapShot(msg.PlayerSession.PlayerID(), snapShot.FrameId, snapShot.SnapInfo)
+		r.Game.clearFrame(snapShot.FrameId)
 		msg.PlayerSession.WriteMsg(uint8(proto2.ProtoSeq_GameSnapShot_S2C),
 			&proto2.GameSnapShotMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok},
 			sess.TCPChannel,
