@@ -102,6 +102,13 @@ message LeaveRoomS2C {
     uint64 playerId = 2;
 }
 
+//玩家战斗中掉线
+message LostNetworkS2C {
+    uint64 playerId = 1;
+    int32 trustPlayerId = 2;
+    int32 trustIndex = 3;
+}
+
 //广播所有人，是否准备OK
 message ReadyMsg_S2C {
     ErrorCode errorCode = 1; //错误码
