@@ -63,6 +63,10 @@ func InitMessageCoder() {
 	coder.registerEncoding((*proto2.SyncFrameMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_SyncFrame_S2C))
 	// start game2
 	coder.registerEncoding((*proto2.GameStartMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_GameStart_S2C))
+	// lost network
+	coder.registerEncoding((*proto2.LostNetworkS2C)(nil), (uint8)(proto2.ProtoSeq_LostNetWork_S2C))
+	// snapshot push
+	coder.registerEncoding((*proto2.SyncSnapShotMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_SyncSnapShot_S2C))
 	//ready
 	coder.registerEncoding((*proto2.ReadyMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_Ready_S2C))
 	// result

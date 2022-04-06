@@ -8,10 +8,6 @@ import (
 	rawudp "falcon-net/raw-udp"
 	"falcon-net/sess"
 	"falcon-net/utils"
-	"github.com/pkg/errors"
-	log "github.com/sirupsen/logrus"
-	"github.com/urfave/cli/v2"
-	"github.com/xtaci/kcp-go"
 	"io"
 	"math/rand"
 	"net"
@@ -19,6 +15,11 @@ import (
 	_ "net/http/pprof"
 	"os"
 	"time"
+
+	"github.com/pkg/errors"
+	log "github.com/sirupsen/logrus"
+	"github.com/urfave/cli/v2"
+	"github.com/xtaci/kcp-go"
 )
 
 const (
@@ -342,7 +343,7 @@ func handleClient(conn net.Conn, c *sess.Config) {
 			// solve dead link problem:
 			// physical disconnection without any communication between client and server
 			// will cause the read to block FOREVER, so a timeout is a rescue.
-			_ = conn.SetReadDeadline(time.Now().Add(time.Second * 120))
+			_ = conn.SetReadDeadline(time.Now().Add(time.Second * 40))
 			// raw udp，不做任何可靠性处理，由上层应用处理消息丢失
 			packet := make([]byte, readBuffer)
 			n, err := conn.Read(packet)
@@ -366,7 +367,7 @@ func handleClient(conn net.Conn, c *sess.Config) {
 		// for reading the 2-Byte header
 		header := make([]byte, 2)
 		for {
-			_ = conn.SetReadDeadline(time.Now().Add(time.Second * 90))
+			_ = conn.SetReadDeadline(time.Now().Add(time.Second * 40))
 			// read 2B header read payload failed
 			n, err := io.ReadFull(conn, header)
 			if err != nil {

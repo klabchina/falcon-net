@@ -38,6 +38,8 @@ enum ProtoSeq {
     GetRoomList_S2C = 30;
     GameSnapShot_C2S = 31;
     GameSnapShot_S2C = 32;
+    LostNetWork_S2C = 33;
+    SyncSnapShot_S2C = 34;
     InnerSessionClosed_C2S = 225;
     END = 255;
 }
@@ -86,6 +88,7 @@ message JoinRoomMsg_S2C {
     ErrorCode errorCode = 1; //错误码
     RoomDTO room = 2;
     SnapShotDTO snapInfo = 3;   //快照
+    bool hasHost   = 4;         //该玩家是否被托管
 }
 
 message OnJoinRoomMsg_S2C {
@@ -104,8 +107,8 @@ message LeaveRoomS2C {
 
 //玩家战斗中掉线
 message LostNetworkS2C {
-    uint64 playerId = 1;
-    int32 trustPlayerId = 2;
+    repeated uint64 playerId = 1;       //需要委托的玩家 id 可能会有多个
+    uint64 trustPlayerId = 2;
     int32 trustIndex = 3;
 }
 
@@ -208,10 +211,16 @@ message GetRoomListMsg_S2C {
 message GameSnapShotMsg_C2S{
     uint32 frameId = 1;
     string snapInfo = 2;    //快照json
+    uint64 trustUser = 3;
 }
 
 message GameSnapShotMsg_S2C{
     ErrorCode errorCode = 1; //错误码
+}
+
+//给指定用户推送快照
+message SyncSnapShotMsg_S2C{
+    string snapInfo = 1;    //快照json
 }
 
 message RoomDTO {

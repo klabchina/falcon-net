@@ -36,7 +36,8 @@ type Room struct {
 	msgQ       chan *GameMsg
 	seats      map[int]uint64
 	players    map[uint64]*Player
-	lock       sync.Mutex //房间同步锁
+	hostMap    map[uint64]uint64 //托管列表
+	lock       sync.Mutex        //房间同步锁
 	Game       *Game
 }
 
@@ -52,6 +53,7 @@ func NewRoom(name string, mapType int32, mapSetting string, playerAgent sess.ISe
 		msgQ:       make(chan *GameMsg, InQueueSize),
 		seats:      make(map[int]uint64),
 		players:    make(map[uint64]*Player),
+		hostMap:    make(map[uint64]uint64),
 		TimeStamp:  time.Now().Unix(),
 		SecretKey:  "test_room",
 	}
@@ -66,6 +68,14 @@ func (r *Room) HasPlayer(id uint64) bool {
 	defer r.lock.Unlock()
 	player, ok := r.players[id]
 	return player != nil && ok
+}
+
+func (r *Room) CheckHost(id uint64) bool {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	_, ok := r.hostMap[id]
+	delete(r.hostMap, id)
+	return ok
 }
 
 func (r *Room) OnMessage(msg *GameMsg) error {
@@ -139,6 +149,7 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 			if r.Game.snapShot.hasSnapShot() {
 				joinS2C.SnapInfo = r.Game.snapShot.GetSnapDto()
 			}
+			joinS2C.HasHost = r.CheckHost(msg.PlayerSession.PlayerID())
 			msg.PlayerSession.WriteMsg(
 				uint8(proto2.ProtoSeq_JoinRoom_S2C),
 				joinS2C,
@@ -194,6 +205,14 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 			&proto2.GameSnapShotMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok},
 			sess.TCPChannel,
 		)
+		//推送同步给 重连等待的玩家
+		if snapShot.TrustUser != 0 {
+			r.broadcastOnly(
+				uint8(proto2.ProtoSeq_SyncSnapShot_S2C),
+				&proto2.SyncSnapShotMsg_S2C{SnapInfo: snapShot.SnapInfo},
+				sess.TCPChannel, snapShot.TrustUser,
+			)
+		}
 	case proto2.ProtoSeq_Ready_C2S:
 		player, err := r.handleReady(msg.PlayerSession.PlayerID())
 		if err != nil {
@@ -349,6 +368,23 @@ func (r *Room) broadcast(msgId uint8, message proto.Message, channel sess.NetCha
 	}
 }
 
+func (r *Room) broadcastOnly(msgId uint8, message proto.Message, channel sess.NetChannel, include uint64) {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	//遍历所有用户
+	for _, v := range r.players {
+		if v.IsOnline && v.Session != nil {
+			if include == v.Session.PlayerID() {
+				log.Infof("write msg id:%d,msg content:%v", msgId, message)
+				err := v.Session.WriteMsg(msgId, message, channel)
+				if err != nil {
+					log.Error(err)
+				}
+			}
+		}
+	}
+}
+
 func (r *Room) handleReady(playerId uint64) (*Player, error) {
 	r.lock.Lock()
 	defer r.lock.Unlock()
@@ -428,6 +464,35 @@ func (r *Room) onSessionClosed(session sess.ISession) {
 	if r.Game.state == Ready {
 		// 游戏开始后 断线 认为玩家还是在房间 只是待机
 		r.leaveRoom(player.Id)
+	} else {
+		//广播 玩家掉线 并指定委托玩家
+		var trustPlayerId uint64 = 0
+		var trustPlayerIdx int = 0
+		lostUsers := make([]uint64, 0)
+		lostUsers = append(lostUsers, player.Id)
+		for _, v := range r.players {
+			if v.IsOnline && v.Id != player.Id {
+				trustPlayerId = v.Id
+				trustPlayerIdx = v.Idx
+				r.hostMap[player.Id] = trustPlayerId
+
+				// 如果当前掉线玩家 还在托管其他玩家的情况
+				for lostUser, hostUser := range r.hostMap {
+					if hostUser == player.Id {
+						r.hostMap[lostUser] = trustPlayerId
+						lostUsers = append(lostUsers, lostUser)
+						break
+					}
+				}
+
+				break
+			}
+		}
+
+		r.broadcast(uint8(proto2.ProtoSeq_LostNetWork_S2C),
+			&proto2.LostNetworkS2C{PlayerId: lostUsers, TrustPlayerId: trustPlayerId, TrustIndex: int32(trustPlayerIdx)},
+			sess.TCPChannel,
+			player.Id)
 	}
 }
 
