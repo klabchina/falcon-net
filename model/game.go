@@ -118,6 +118,10 @@ func (g *Game) Tick(now int64) bool {
 		}
 		return true
 	case Gaming:
+		if g.room.getOnlinePlayerCount() <= 0 {
+			log.Infof("[room(%d)] all players have been lost!!", g.room.RoomID)
+			return false
+		}
 		if g.checkOver() {
 			g.state = Over
 			log.Infof("[game(%d)] game over successfully!!", g.id)
@@ -246,6 +250,8 @@ func (g *Game) getFrameDataBySe(start uint32, end uint32) ([]*proto2.FrameData, 
 		data, err := g.frameData.CreateFrameDataDTO(i, g.room.players)
 		if err == nil {
 			frameData = append(frameData, data)
+		} else {
+			return nil, err
 		}
 	}
 	return frameData, nil

@@ -99,8 +99,8 @@ func (r *Room) Run() {
 	tickerTick := time.NewTicker(TickTimer)
 	defer tickerTick.Stop()
 	//超时timer
-	timeoutTimer := time.NewTimer(TimeoutTime)
-	defer timeoutTimer.Stop()
+	// timeoutTimer := time.NewTimer(TimeoutTime)
+	// defer timeoutTimer.Stop()
 	log.Infof("[room(%d)] running...", r.RoomID)
 LOOP:
 	for {
@@ -116,9 +116,9 @@ LOOP:
 		case <-r.die:
 			log.Errorf("[room(%d)] force exit", r.RoomID)
 			return
-		case <-timeoutTimer.C:
-			log.Errorf("[room(%d)] time out", r.RoomID)
-			return
+			// case <-timeoutTimer.C:
+			// 	log.Errorf("[room(%d)] time out", r.RoomID)
+			// 	return
 		}
 	}
 	r.Game.Close()
