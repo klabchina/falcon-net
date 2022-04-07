@@ -87,18 +87,20 @@ func NewGame(id uint64, playerAgent sess.ISession, randomSeed int32, room *Room)
 
 // Tick 主逻辑
 func (g *Game) Tick(now int64) bool {
+
+	if g.room.getOnlinePlayerCount() <= 0 {
+		g.state = Over
+		log.Infof("[room(%d)] all players have been lost!!", g.room.RoomID)
+		return false
+	}
+
 	switch g.state {
 	case Ready:
 		delta := now - g.startTime
 		if delta < MaxReadyTime {
-			if g.room.getOnlinePlayerCount() > 0 {
-				if g.room.checkAllReady() {
-					g.doStart()
-					g.state = Start
-				}
-			} else {
-				//玩家已退光
-				return false
+			if g.room.checkAllReady() {
+				g.doStart()
+				g.state = Start
 			}
 		} else {
 			if g.room.getOnlinePlayerCount() > 0 {
@@ -118,10 +120,6 @@ func (g *Game) Tick(now int64) bool {
 		}
 		return true
 	case Gaming:
-		if g.room.getOnlinePlayerCount() <= 0 {
-			log.Infof("[room(%d)] all players have been lost!!", g.room.RoomID)
-			return false
-		}
 		if g.checkOver() {
 			g.state = Over
 			log.Infof("[game(%d)] game over successfully!!", g.id)
