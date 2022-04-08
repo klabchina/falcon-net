@@ -14,13 +14,14 @@ import (
 )
 
 const (
-	FrameRate                 = 15                      //房间帧率
-	TickTimer                 = time.Second / FrameRate //心跳Timer
-	TimeoutTime               = time.Minute * 10        //房间超时时间
-	InQueueSize               = 256                     //房间队列消息最大值
-	MaxReadyTime        int64 = 120                     //准备阶段最长时间，如果超过这个时间没人连进来直接关闭游戏
-	MaxPlayer                 = 8                       //游戏最多人数
-	kMaxFrameDataPerMsg       = 3                       //每个消息包最多包含多少个帧数据
+	FrameRate                      = 15                      //房间帧率
+	TickTimer                      = time.Second / FrameRate //心跳Timer
+	TimeoutTime                    = time.Minute * 10        //房间超时时间
+	InQueueSize                    = 256                     //房间队列消息最大值
+	MaxReadyTime             int64 = 120                     //准备阶段最长时间，如果超过这个时间没人连进来直接关闭游戏
+	MaxPlayer                      = 8                       //游戏最多人数
+	kMaxFrameDataPerMsg            = 3                       //每个消息包最多包含多少个帧数据
+	kSnapShotLogicDelayFrame       = 320                     //和前端保持一致 快照的逻辑帧间隔
 )
 
 // Room 战斗房间
@@ -403,13 +404,16 @@ func (r *Room) inputCMD(input *proto2.InputCmdMsg_C2S, playerId uint64) error {
 	if player == nil {
 		return fmt.Errorf("player [%d] isn't in this game", playerId)
 	}
-	player.LastInput = append(player.LastInput, &InputCMD{
-		playerId:      playerId,
-		cmd:           input.GetCmdList(),
-		lastTime:      time.Now().Unix(),
-		clientFrameId: input.GetClientFrameId(),
-	})
-	if len(input.HostFrames) > 0 {
+	if len(input.GetCmdList()) > 0 {
+		player.LastInput = append(player.LastInput, &InputCMD{
+			playerId:      playerId,
+			cmd:           input.GetCmdList(),
+			lastTime:      time.Now().Unix(),
+			clientFrameId: input.GetClientFrameId(),
+		})
+	}
+
+	if len(input.GetHostFrames()) > 0 {
 		for _, frame := range input.HostFrames {
 			hostPlayer := r.players[frame.PlayerId]
 			if hostPlayer == nil {

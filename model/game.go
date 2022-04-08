@@ -256,7 +256,12 @@ func (g *Game) getFrameDataBySe(start uint32, end uint32) ([]*proto2.FrameData, 
 }
 
 func (g *Game) clearFrame(frameId uint32) {
-	delFrameIdx := frameId - kMaxFrameDataPerMsg
+	var delFrameIdx uint32
+	if frameId < kSnapShotLogicDelayFrame {
+		delFrameIdx = 0
+	} else {
+		delFrameIdx = frameId - uint32(kSnapShotLogicDelayFrame)
+	}
 	if g.frameData.snapIndex < delFrameIdx {
 		g.lock.RLock()
 		defer g.lock.RUnlock()
