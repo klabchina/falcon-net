@@ -1074,9 +1074,10 @@ type InputCmdMsg_C2S struct {
 	sizeCache     protoimpl.SizeCache
 	unknownFields protoimpl.UnknownFields
 
-	ClientFrameId   uint32  `protobuf:"varint,1,opt,name=clientFrameId,proto3" json:"clientFrameId,omitempty"`
-	CmdList         []int64 `protobuf:"varint,2,rep,packed,name=cmdList,proto3" json:"cmdList,omitempty"`          //操作序列
-	ReceiveMaxFrame uint32  `protobuf:"varint,3,opt,name=receiveMaxFrame,proto3" json:"receiveMaxFrame,omitempty"` //玩家收到的最大的帧
+	ClientFrameId   uint32            `protobuf:"varint,1,opt,name=clientFrameId,proto3" json:"clientFrameId,omitempty"`
+	CmdList         []int64           `protobuf:"varint,2,rep,packed,name=cmdList,proto3" json:"cmdList,omitempty"`          //操作序列
+	ReceiveMaxFrame uint32            `protobuf:"varint,3,opt,name=receiveMaxFrame,proto3" json:"receiveMaxFrame,omitempty"` //玩家收到的最大的帧
+	HostFrames      []*HostFrameInfos `protobuf:"bytes,4,rep,name=hostFrames,proto3" json:"hostFrames,omitempty"`            //代理玩家的操作序列
 }
 
 func (x *InputCmdMsg_C2S) Reset() {
@@ -1130,6 +1131,13 @@ func (x *InputCmdMsg_C2S) GetReceiveMaxFrame() uint32 {
 		return x.ReceiveMaxFrame
 	}
 	return 0
+}
+
+func (x *InputCmdMsg_C2S) GetHostFrames() []*HostFrameInfos {
+	if x != nil {
+		return x.HostFrames
+	}
+	return nil
 }
 
 //帧存储操作输入 UDP
@@ -1196,6 +1204,61 @@ func (x *InputData) GetCmdList() []int64 {
 	return nil
 }
 
+type HostFrameInfos struct {
+	state         protoimpl.MessageState
+	sizeCache     protoimpl.SizeCache
+	unknownFields protoimpl.UnknownFields
+
+	PlayerId uint64  `protobuf:"varint,1,opt,name=playerId,proto3" json:"playerId,omitempty"`
+	CmdList  []int64 `protobuf:"varint,2,rep,packed,name=cmdList,proto3" json:"cmdList,omitempty"` //操作序列
+}
+
+func (x *HostFrameInfos) Reset() {
+	*x = HostFrameInfos{}
+	if protoimpl.UnsafeEnabled {
+		mi := &file_protocol_proto_msgTypes[17]
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		ms.StoreMessageInfo(mi)
+	}
+}
+
+func (x *HostFrameInfos) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HostFrameInfos) ProtoMessage() {}
+
+func (x *HostFrameInfos) ProtoReflect() protoreflect.Message {
+	mi := &file_protocol_proto_msgTypes[17]
+	if protoimpl.UnsafeEnabled && x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HostFrameInfos.ProtoReflect.Descriptor instead.
+func (*HostFrameInfos) Descriptor() ([]byte, []int) {
+	return file_protocol_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *HostFrameInfos) GetPlayerId() uint64 {
+	if x != nil {
+		return x.PlayerId
+	}
+	return 0
+}
+
+func (x *HostFrameInfos) GetCmdList() []int64 {
+	if x != nil {
+		return x.CmdList
+	}
+	return nil
+}
+
 //帧数据
 type FrameData struct {
 	state         protoimpl.MessageState
@@ -1209,7 +1272,7 @@ type FrameData struct {
 func (x *FrameData) Reset() {
 	*x = FrameData{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[17]
+		mi := &file_protocol_proto_msgTypes[18]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1222,7 +1285,7 @@ func (x *FrameData) String() string {
 func (*FrameData) ProtoMessage() {}
 
 func (x *FrameData) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[17]
+	mi := &file_protocol_proto_msgTypes[18]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1235,7 +1298,7 @@ func (x *FrameData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrameData.ProtoReflect.Descriptor instead.
 func (*FrameData) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{17}
+	return file_protocol_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *FrameData) GetFrameID() uint32 {
@@ -1265,7 +1328,7 @@ type FrameMsg_S2C struct {
 func (x *FrameMsg_S2C) Reset() {
 	*x = FrameMsg_S2C{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[18]
+		mi := &file_protocol_proto_msgTypes[19]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1278,7 +1341,7 @@ func (x *FrameMsg_S2C) String() string {
 func (*FrameMsg_S2C) ProtoMessage() {}
 
 func (x *FrameMsg_S2C) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[18]
+	mi := &file_protocol_proto_msgTypes[19]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1291,7 +1354,7 @@ func (x *FrameMsg_S2C) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FrameMsg_S2C.ProtoReflect.Descriptor instead.
 func (*FrameMsg_S2C) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{18}
+	return file_protocol_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *FrameMsg_S2C) GetFrames() []*FrameData {
@@ -1320,7 +1383,7 @@ type ResultMsg_C2S struct {
 func (x *ResultMsg_C2S) Reset() {
 	*x = ResultMsg_C2S{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[19]
+		mi := &file_protocol_proto_msgTypes[20]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1333,7 +1396,7 @@ func (x *ResultMsg_C2S) String() string {
 func (*ResultMsg_C2S) ProtoMessage() {}
 
 func (x *ResultMsg_C2S) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[19]
+	mi := &file_protocol_proto_msgTypes[20]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1346,7 +1409,7 @@ func (x *ResultMsg_C2S) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResultMsg_C2S.ProtoReflect.Descriptor instead.
 func (*ResultMsg_C2S) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{19}
+	return file_protocol_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ResultMsg_C2S) GetIsPlayerWin() bool {
@@ -1370,7 +1433,7 @@ type SyncFrameMsg_C2S struct {
 func (x *SyncFrameMsg_C2S) Reset() {
 	*x = SyncFrameMsg_C2S{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[20]
+		mi := &file_protocol_proto_msgTypes[21]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1383,7 +1446,7 @@ func (x *SyncFrameMsg_C2S) String() string {
 func (*SyncFrameMsg_C2S) ProtoMessage() {}
 
 func (x *SyncFrameMsg_C2S) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[20]
+	mi := &file_protocol_proto_msgTypes[21]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1396,7 +1459,7 @@ func (x *SyncFrameMsg_C2S) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncFrameMsg_C2S.ProtoReflect.Descriptor instead.
 func (*SyncFrameMsg_C2S) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{20}
+	return file_protocol_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SyncFrameMsg_C2S) GetFrameIds() []uint32 {
@@ -1431,7 +1494,7 @@ type SyncFrameMsg_S2C struct {
 func (x *SyncFrameMsg_S2C) Reset() {
 	*x = SyncFrameMsg_S2C{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[21]
+		mi := &file_protocol_proto_msgTypes[22]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1444,7 +1507,7 @@ func (x *SyncFrameMsg_S2C) String() string {
 func (*SyncFrameMsg_S2C) ProtoMessage() {}
 
 func (x *SyncFrameMsg_S2C) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[21]
+	mi := &file_protocol_proto_msgTypes[22]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1457,7 +1520,7 @@ func (x *SyncFrameMsg_S2C) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncFrameMsg_S2C.ProtoReflect.Descriptor instead.
 func (*SyncFrameMsg_S2C) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{21}
+	return file_protocol_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SyncFrameMsg_S2C) GetFrames() []*FrameData {
@@ -1481,7 +1544,7 @@ type ChangeRoomInfoMsg_C2S struct {
 func (x *ChangeRoomInfoMsg_C2S) Reset() {
 	*x = ChangeRoomInfoMsg_C2S{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[22]
+		mi := &file_protocol_proto_msgTypes[23]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1494,7 +1557,7 @@ func (x *ChangeRoomInfoMsg_C2S) String() string {
 func (*ChangeRoomInfoMsg_C2S) ProtoMessage() {}
 
 func (x *ChangeRoomInfoMsg_C2S) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[22]
+	mi := &file_protocol_proto_msgTypes[23]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1507,7 +1570,7 @@ func (x *ChangeRoomInfoMsg_C2S) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeRoomInfoMsg_C2S.ProtoReflect.Descriptor instead.
 func (*ChangeRoomInfoMsg_C2S) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{22}
+	return file_protocol_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ChangeRoomInfoMsg_C2S) GetRoomId() uint64 {
@@ -1545,7 +1608,7 @@ type ChangeRoomInfoMsg_S2C struct {
 func (x *ChangeRoomInfoMsg_S2C) Reset() {
 	*x = ChangeRoomInfoMsg_S2C{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[23]
+		mi := &file_protocol_proto_msgTypes[24]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1558,7 +1621,7 @@ func (x *ChangeRoomInfoMsg_S2C) String() string {
 func (*ChangeRoomInfoMsg_S2C) ProtoMessage() {}
 
 func (x *ChangeRoomInfoMsg_S2C) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[23]
+	mi := &file_protocol_proto_msgTypes[24]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1571,7 +1634,7 @@ func (x *ChangeRoomInfoMsg_S2C) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeRoomInfoMsg_S2C.ProtoReflect.Descriptor instead.
 func (*ChangeRoomInfoMsg_S2C) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{23}
+	return file_protocol_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ChangeRoomInfoMsg_S2C) GetErrorCode() ErrorCode {
@@ -1607,7 +1670,7 @@ type GetRoomListMsg_C2S struct {
 func (x *GetRoomListMsg_C2S) Reset() {
 	*x = GetRoomListMsg_C2S{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[24]
+		mi := &file_protocol_proto_msgTypes[25]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1620,7 +1683,7 @@ func (x *GetRoomListMsg_C2S) String() string {
 func (*GetRoomListMsg_C2S) ProtoMessage() {}
 
 func (x *GetRoomListMsg_C2S) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[24]
+	mi := &file_protocol_proto_msgTypes[25]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1633,7 +1696,7 @@ func (x *GetRoomListMsg_C2S) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRoomListMsg_C2S.ProtoReflect.Descriptor instead.
 func (*GetRoomListMsg_C2S) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{24}
+	return file_protocol_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetRoomListMsg_C2S) GetMapType() int32 {
@@ -1655,7 +1718,7 @@ type GetRoomListMsg_S2C struct {
 func (x *GetRoomListMsg_S2C) Reset() {
 	*x = GetRoomListMsg_S2C{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[25]
+		mi := &file_protocol_proto_msgTypes[26]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1668,7 +1731,7 @@ func (x *GetRoomListMsg_S2C) String() string {
 func (*GetRoomListMsg_S2C) ProtoMessage() {}
 
 func (x *GetRoomListMsg_S2C) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[25]
+	mi := &file_protocol_proto_msgTypes[26]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1681,7 +1744,7 @@ func (x *GetRoomListMsg_S2C) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRoomListMsg_S2C.ProtoReflect.Descriptor instead.
 func (*GetRoomListMsg_S2C) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{25}
+	return file_protocol_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetRoomListMsg_S2C) GetRooms() []*RoomDTO {
@@ -1705,7 +1768,7 @@ type GameSnapShotMsg_C2S struct {
 func (x *GameSnapShotMsg_C2S) Reset() {
 	*x = GameSnapShotMsg_C2S{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[26]
+		mi := &file_protocol_proto_msgTypes[27]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1718,7 +1781,7 @@ func (x *GameSnapShotMsg_C2S) String() string {
 func (*GameSnapShotMsg_C2S) ProtoMessage() {}
 
 func (x *GameSnapShotMsg_C2S) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[26]
+	mi := &file_protocol_proto_msgTypes[27]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1731,7 +1794,7 @@ func (x *GameSnapShotMsg_C2S) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GameSnapShotMsg_C2S.ProtoReflect.Descriptor instead.
 func (*GameSnapShotMsg_C2S) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{26}
+	return file_protocol_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GameSnapShotMsg_C2S) GetFrameId() uint32 {
@@ -1766,7 +1829,7 @@ type GameSnapShotMsg_S2C struct {
 func (x *GameSnapShotMsg_S2C) Reset() {
 	*x = GameSnapShotMsg_S2C{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[27]
+		mi := &file_protocol_proto_msgTypes[28]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1779,7 +1842,7 @@ func (x *GameSnapShotMsg_S2C) String() string {
 func (*GameSnapShotMsg_S2C) ProtoMessage() {}
 
 func (x *GameSnapShotMsg_S2C) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[27]
+	mi := &file_protocol_proto_msgTypes[28]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1792,7 +1855,7 @@ func (x *GameSnapShotMsg_S2C) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GameSnapShotMsg_S2C.ProtoReflect.Descriptor instead.
 func (*GameSnapShotMsg_S2C) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{27}
+	return file_protocol_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GameSnapShotMsg_S2C) GetErrorCode() ErrorCode {
@@ -1814,7 +1877,7 @@ type SyncSnapShotMsg_S2C struct {
 func (x *SyncSnapShotMsg_S2C) Reset() {
 	*x = SyncSnapShotMsg_S2C{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[28]
+		mi := &file_protocol_proto_msgTypes[29]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1827,7 +1890,7 @@ func (x *SyncSnapShotMsg_S2C) String() string {
 func (*SyncSnapShotMsg_S2C) ProtoMessage() {}
 
 func (x *SyncSnapShotMsg_S2C) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[28]
+	mi := &file_protocol_proto_msgTypes[29]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1840,7 +1903,7 @@ func (x *SyncSnapShotMsg_S2C) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncSnapShotMsg_S2C.ProtoReflect.Descriptor instead.
 func (*SyncSnapShotMsg_S2C) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{28}
+	return file_protocol_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SyncSnapShotMsg_S2C) GetSnapInfo() string {
@@ -1868,7 +1931,7 @@ type RoomDTO struct {
 func (x *RoomDTO) Reset() {
 	*x = RoomDTO{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[29]
+		mi := &file_protocol_proto_msgTypes[30]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1881,7 +1944,7 @@ func (x *RoomDTO) String() string {
 func (*RoomDTO) ProtoMessage() {}
 
 func (x *RoomDTO) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[29]
+	mi := &file_protocol_proto_msgTypes[30]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1894,7 +1957,7 @@ func (x *RoomDTO) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoomDTO.ProtoReflect.Descriptor instead.
 func (*RoomDTO) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{29}
+	return file_protocol_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RoomDTO) GetName() string {
@@ -1967,7 +2030,7 @@ type PlayerDTO struct {
 func (x *PlayerDTO) Reset() {
 	*x = PlayerDTO{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[30]
+		mi := &file_protocol_proto_msgTypes[31]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -1980,7 +2043,7 @@ func (x *PlayerDTO) String() string {
 func (*PlayerDTO) ProtoMessage() {}
 
 func (x *PlayerDTO) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[30]
+	mi := &file_protocol_proto_msgTypes[31]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1993,7 +2056,7 @@ func (x *PlayerDTO) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlayerDTO.ProtoReflect.Descriptor instead.
 func (*PlayerDTO) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{30}
+	return file_protocol_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *PlayerDTO) GetPlayerId() uint64 {
@@ -2036,7 +2099,7 @@ type SnapShotDTO struct {
 func (x *SnapShotDTO) Reset() {
 	*x = SnapShotDTO{}
 	if protoimpl.UnsafeEnabled {
-		mi := &file_protocol_proto_msgTypes[31]
+		mi := &file_protocol_proto_msgTypes[32]
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		ms.StoreMessageInfo(mi)
 	}
@@ -2049,7 +2112,7 @@ func (x *SnapShotDTO) String() string {
 func (*SnapShotDTO) ProtoMessage() {}
 
 func (x *SnapShotDTO) ProtoReflect() protoreflect.Message {
-	mi := &file_protocol_proto_msgTypes[31]
+	mi := &file_protocol_proto_msgTypes[32]
 	if protoimpl.UnsafeEnabled && x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2062,7 +2125,7 @@ func (x *SnapShotDTO) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnapShotDTO.ProtoReflect.Descriptor instead.
 func (*SnapShotDTO) Descriptor() ([]byte, []int) {
-	return file_protocol_proto_rawDescGZIP(), []int{31}
+	return file_protocol_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SnapShotDTO) GetFrameId() uint32 {
@@ -2163,21 +2226,29 @@ var file_protocol_proto_rawDesc = []byte{
 	0x6f, 0x67, 0x72, 0x65, 0x73, 0x73, 0x4d, 0x73, 0x67, 0x5f, 0x53, 0x32, 0x43, 0x12, 0x1a, 0x0a,
 	0x08, 0x70, 0x6c, 0x61, 0x79, 0x65, 0x72, 0x49, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52,
 	0x08, 0x70, 0x6c, 0x61, 0x79, 0x65, 0x72, 0x49, 0x64, 0x12, 0x10, 0x0a, 0x03, 0x70, 0x72, 0x6f,
-	0x18, 0x02, 0x20, 0x01, 0x28, 0x05, 0x52, 0x03, 0x70, 0x72, 0x6f, 0x22, 0x7b, 0x0a, 0x0f, 0x49,
-	0x6e, 0x70, 0x75, 0x74, 0x43, 0x6d, 0x64, 0x4d, 0x73, 0x67, 0x5f, 0x43, 0x32, 0x53, 0x12, 0x24,
-	0x0a, 0x0d, 0x63, 0x6c, 0x69, 0x65, 0x6e, 0x74, 0x46, 0x72, 0x61, 0x6d, 0x65, 0x49, 0x64, 0x18,
-	0x01, 0x20, 0x01, 0x28, 0x0d, 0x52, 0x0d, 0x63, 0x6c, 0x69, 0x65, 0x6e, 0x74, 0x46, 0x72, 0x61,
-	0x6d, 0x65, 0x49, 0x64, 0x12, 0x18, 0x0a, 0x07, 0x63, 0x6d, 0x64, 0x4c, 0x69, 0x73, 0x74, 0x18,
-	0x02, 0x20, 0x03, 0x28, 0x03, 0x52, 0x07, 0x63, 0x6d, 0x64, 0x4c, 0x69, 0x73, 0x74, 0x12, 0x28,
-	0x0a, 0x0f, 0x72, 0x65, 0x63, 0x65, 0x69, 0x76, 0x65, 0x4d, 0x61, 0x78, 0x46, 0x72, 0x61, 0x6d,
-	0x65, 0x18, 0x03, 0x20, 0x01, 0x28, 0x0d, 0x52, 0x0f, 0x72, 0x65, 0x63, 0x65, 0x69, 0x76, 0x65,
-	0x4d, 0x61, 0x78, 0x46, 0x72, 0x61, 0x6d, 0x65, 0x22, 0x69, 0x0a, 0x09, 0x49, 0x6e, 0x70, 0x75,
-	0x74, 0x44, 0x61, 0x74, 0x61, 0x12, 0x1c, 0x0a, 0x09, 0x73, 0x65, 0x61, 0x74, 0x49, 0x6e, 0x64,
-	0x65, 0x78, 0x18, 0x01, 0x20, 0x01, 0x28, 0x05, 0x52, 0x09, 0x73, 0x65, 0x61, 0x74, 0x49, 0x6e,
-	0x64, 0x65, 0x78, 0x12, 0x24, 0x0a, 0x0d, 0x63, 0x6c, 0x69, 0x65, 0x6e, 0x74, 0x46, 0x72, 0x61,
-	0x6d, 0x65, 0x49, 0x64, 0x18, 0x02, 0x20, 0x01, 0x28, 0x0d, 0x52, 0x0d, 0x63, 0x6c, 0x69, 0x65,
-	0x6e, 0x74, 0x46, 0x72, 0x61, 0x6d, 0x65, 0x49, 0x64, 0x12, 0x18, 0x0a, 0x07, 0x63, 0x6d, 0x64,
-	0x4c, 0x69, 0x73, 0x74, 0x18, 0x03, 0x20, 0x03, 0x28, 0x03, 0x52, 0x07, 0x63, 0x6d, 0x64, 0x4c,
+	0x18, 0x02, 0x20, 0x01, 0x28, 0x05, 0x52, 0x03, 0x70, 0x72, 0x6f, 0x22, 0xb2, 0x01, 0x0a, 0x0f,
+	0x49, 0x6e, 0x70, 0x75, 0x74, 0x43, 0x6d, 0x64, 0x4d, 0x73, 0x67, 0x5f, 0x43, 0x32, 0x53, 0x12,
+	0x24, 0x0a, 0x0d, 0x63, 0x6c, 0x69, 0x65, 0x6e, 0x74, 0x46, 0x72, 0x61, 0x6d, 0x65, 0x49, 0x64,
+	0x18, 0x01, 0x20, 0x01, 0x28, 0x0d, 0x52, 0x0d, 0x63, 0x6c, 0x69, 0x65, 0x6e, 0x74, 0x46, 0x72,
+	0x61, 0x6d, 0x65, 0x49, 0x64, 0x12, 0x18, 0x0a, 0x07, 0x63, 0x6d, 0x64, 0x4c, 0x69, 0x73, 0x74,
+	0x18, 0x02, 0x20, 0x03, 0x28, 0x03, 0x52, 0x07, 0x63, 0x6d, 0x64, 0x4c, 0x69, 0x73, 0x74, 0x12,
+	0x28, 0x0a, 0x0f, 0x72, 0x65, 0x63, 0x65, 0x69, 0x76, 0x65, 0x4d, 0x61, 0x78, 0x46, 0x72, 0x61,
+	0x6d, 0x65, 0x18, 0x03, 0x20, 0x01, 0x28, 0x0d, 0x52, 0x0f, 0x72, 0x65, 0x63, 0x65, 0x69, 0x76,
+	0x65, 0x4d, 0x61, 0x78, 0x46, 0x72, 0x61, 0x6d, 0x65, 0x12, 0x35, 0x0a, 0x0a, 0x68, 0x6f, 0x73,
+	0x74, 0x46, 0x72, 0x61, 0x6d, 0x65, 0x73, 0x18, 0x04, 0x20, 0x03, 0x28, 0x0b, 0x32, 0x15, 0x2e,
+	0x70, 0x72, 0x6f, 0x74, 0x6f, 0x2e, 0x48, 0x6f, 0x73, 0x74, 0x46, 0x72, 0x61, 0x6d, 0x65, 0x49,
+	0x6e, 0x66, 0x6f, 0x73, 0x52, 0x0a, 0x68, 0x6f, 0x73, 0x74, 0x46, 0x72, 0x61, 0x6d, 0x65, 0x73,
+	0x22, 0x69, 0x0a, 0x09, 0x49, 0x6e, 0x70, 0x75, 0x74, 0x44, 0x61, 0x74, 0x61, 0x12, 0x1c, 0x0a,
+	0x09, 0x73, 0x65, 0x61, 0x74, 0x49, 0x6e, 0x64, 0x65, 0x78, 0x18, 0x01, 0x20, 0x01, 0x28, 0x05,
+	0x52, 0x09, 0x73, 0x65, 0x61, 0x74, 0x49, 0x6e, 0x64, 0x65, 0x78, 0x12, 0x24, 0x0a, 0x0d, 0x63,
+	0x6c, 0x69, 0x65, 0x6e, 0x74, 0x46, 0x72, 0x61, 0x6d, 0x65, 0x49, 0x64, 0x18, 0x02, 0x20, 0x01,
+	0x28, 0x0d, 0x52, 0x0d, 0x63, 0x6c, 0x69, 0x65, 0x6e, 0x74, 0x46, 0x72, 0x61, 0x6d, 0x65, 0x49,
+	0x64, 0x12, 0x18, 0x0a, 0x07, 0x63, 0x6d, 0x64, 0x4c, 0x69, 0x73, 0x74, 0x18, 0x03, 0x20, 0x03,
+	0x28, 0x03, 0x52, 0x07, 0x63, 0x6d, 0x64, 0x4c, 0x69, 0x73, 0x74, 0x22, 0x46, 0x0a, 0x0e, 0x48,
+	0x6f, 0x73, 0x74, 0x46, 0x72, 0x61, 0x6d, 0x65, 0x49, 0x6e, 0x66, 0x6f, 0x73, 0x12, 0x1a, 0x0a,
+	0x08, 0x70, 0x6c, 0x61, 0x79, 0x65, 0x72, 0x49, 0x64, 0x18, 0x01, 0x20, 0x01, 0x28, 0x04, 0x52,
+	0x08, 0x70, 0x6c, 0x61, 0x79, 0x65, 0x72, 0x49, 0x64, 0x12, 0x18, 0x0a, 0x07, 0x63, 0x6d, 0x64,
+	0x4c, 0x69, 0x73, 0x74, 0x18, 0x02, 0x20, 0x03, 0x28, 0x03, 0x52, 0x07, 0x63, 0x6d, 0x64, 0x4c,
 	0x69, 0x73, 0x74, 0x22, 0x4d, 0x0a, 0x09, 0x46, 0x72, 0x61, 0x6d, 0x65, 0x44, 0x61, 0x74, 0x61,
 	0x12, 0x18, 0x0a, 0x07, 0x66, 0x72, 0x61, 0x6d, 0x65, 0x49, 0x44, 0x18, 0x01, 0x20, 0x01, 0x28,
 	0x0d, 0x52, 0x07, 0x66, 0x72, 0x61, 0x6d, 0x65, 0x49, 0x44, 0x12, 0x26, 0x0a, 0x05, 0x69, 0x6e,
@@ -2331,7 +2402,7 @@ func file_protocol_proto_rawDescGZIP() []byte {
 }
 
 var file_protocol_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_protocol_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_protocol_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_protocol_proto_goTypes = []interface{}{
 	(ProtoSeq)(0),                 // 0: proto.ProtoSeq
 	(ErrorCode)(0),                // 1: proto.ErrorCode
@@ -2352,45 +2423,47 @@ var file_protocol_proto_goTypes = []interface{}{
 	(*ProgressMsg_S2C)(nil),       // 16: proto.ProgressMsg_S2C
 	(*InputCmdMsg_C2S)(nil),       // 17: proto.InputCmdMsg_C2S
 	(*InputData)(nil),             // 18: proto.InputData
-	(*FrameData)(nil),             // 19: proto.FrameData
-	(*FrameMsg_S2C)(nil),          // 20: proto.FrameMsg_S2C
-	(*ResultMsg_C2S)(nil),         // 21: proto.ResultMsg_C2S
-	(*SyncFrameMsg_C2S)(nil),      // 22: proto.SyncFrameMsg_C2S
-	(*SyncFrameMsg_S2C)(nil),      // 23: proto.SyncFrameMsg_S2C
-	(*ChangeRoomInfoMsg_C2S)(nil), // 24: proto.ChangeRoomInfoMsg_C2S
-	(*ChangeRoomInfoMsg_S2C)(nil), // 25: proto.ChangeRoomInfoMsg_S2C
-	(*GetRoomListMsg_C2S)(nil),    // 26: proto.GetRoomListMsg_C2S
-	(*GetRoomListMsg_S2C)(nil),    // 27: proto.GetRoomListMsg_S2C
-	(*GameSnapShotMsg_C2S)(nil),   // 28: proto.GameSnapShotMsg_C2S
-	(*GameSnapShotMsg_S2C)(nil),   // 29: proto.GameSnapShotMsg_S2C
-	(*SyncSnapShotMsg_S2C)(nil),   // 30: proto.SyncSnapShotMsg_S2C
-	(*RoomDTO)(nil),               // 31: proto.RoomDTO
-	(*PlayerDTO)(nil),             // 32: proto.PlayerDTO
-	(*SnapShotDTO)(nil),           // 33: proto.SnapShotDTO
+	(*HostFrameInfos)(nil),        // 19: proto.HostFrameInfos
+	(*FrameData)(nil),             // 20: proto.FrameData
+	(*FrameMsg_S2C)(nil),          // 21: proto.FrameMsg_S2C
+	(*ResultMsg_C2S)(nil),         // 22: proto.ResultMsg_C2S
+	(*SyncFrameMsg_C2S)(nil),      // 23: proto.SyncFrameMsg_C2S
+	(*SyncFrameMsg_S2C)(nil),      // 24: proto.SyncFrameMsg_S2C
+	(*ChangeRoomInfoMsg_C2S)(nil), // 25: proto.ChangeRoomInfoMsg_C2S
+	(*ChangeRoomInfoMsg_S2C)(nil), // 26: proto.ChangeRoomInfoMsg_S2C
+	(*GetRoomListMsg_C2S)(nil),    // 27: proto.GetRoomListMsg_C2S
+	(*GetRoomListMsg_S2C)(nil),    // 28: proto.GetRoomListMsg_S2C
+	(*GameSnapShotMsg_C2S)(nil),   // 29: proto.GameSnapShotMsg_C2S
+	(*GameSnapShotMsg_S2C)(nil),   // 30: proto.GameSnapShotMsg_S2C
+	(*SyncSnapShotMsg_S2C)(nil),   // 31: proto.SyncSnapShotMsg_S2C
+	(*RoomDTO)(nil),               // 32: proto.RoomDTO
+	(*PlayerDTO)(nil),             // 33: proto.PlayerDTO
+	(*SnapShotDTO)(nil),           // 34: proto.SnapShotDTO
 }
 var file_protocol_proto_depIdxs = []int32{
 	1,  // 0: proto.ConnectMsg_S2C.errorCode:type_name -> proto.ErrorCode
 	1,  // 1: proto.CreateRoomMsg_S2C.errorCode:type_name -> proto.ErrorCode
-	31, // 2: proto.CreateRoomMsg_S2C.room:type_name -> proto.RoomDTO
+	32, // 2: proto.CreateRoomMsg_S2C.room:type_name -> proto.RoomDTO
 	1,  // 3: proto.JoinRoomMsg_S2C.errorCode:type_name -> proto.ErrorCode
-	31, // 4: proto.JoinRoomMsg_S2C.room:type_name -> proto.RoomDTO
-	33, // 5: proto.JoinRoomMsg_S2C.snapInfo:type_name -> proto.SnapShotDTO
+	32, // 4: proto.JoinRoomMsg_S2C.room:type_name -> proto.RoomDTO
+	34, // 5: proto.JoinRoomMsg_S2C.snapInfo:type_name -> proto.SnapShotDTO
 	1,  // 6: proto.OnJoinRoomMsg_S2C.errorCode:type_name -> proto.ErrorCode
-	32, // 7: proto.OnJoinRoomMsg_S2C.player:type_name -> proto.PlayerDTO
+	33, // 7: proto.OnJoinRoomMsg_S2C.player:type_name -> proto.PlayerDTO
 	1,  // 8: proto.LeaveRoomS2C.errorCode:type_name -> proto.ErrorCode
 	1,  // 9: proto.ReadyMsg_S2C.errorCode:type_name -> proto.ErrorCode
-	18, // 10: proto.FrameData.input:type_name -> proto.InputData
-	19, // 11: proto.FrameMsg_S2C.frames:type_name -> proto.FrameData
-	19, // 12: proto.SyncFrameMsg_S2C.frames:type_name -> proto.FrameData
-	1,  // 13: proto.ChangeRoomInfoMsg_S2C.errorCode:type_name -> proto.ErrorCode
-	31, // 14: proto.GetRoomListMsg_S2C.rooms:type_name -> proto.RoomDTO
-	1,  // 15: proto.GameSnapShotMsg_S2C.errorCode:type_name -> proto.ErrorCode
-	32, // 16: proto.RoomDTO.players:type_name -> proto.PlayerDTO
-	17, // [17:17] is the sub-list for method output_type
-	17, // [17:17] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	19, // 10: proto.InputCmdMsg_C2S.hostFrames:type_name -> proto.HostFrameInfos
+	18, // 11: proto.FrameData.input:type_name -> proto.InputData
+	20, // 12: proto.FrameMsg_S2C.frames:type_name -> proto.FrameData
+	20, // 13: proto.SyncFrameMsg_S2C.frames:type_name -> proto.FrameData
+	1,  // 14: proto.ChangeRoomInfoMsg_S2C.errorCode:type_name -> proto.ErrorCode
+	32, // 15: proto.GetRoomListMsg_S2C.rooms:type_name -> proto.RoomDTO
+	1,  // 16: proto.GameSnapShotMsg_S2C.errorCode:type_name -> proto.ErrorCode
+	33, // 17: proto.RoomDTO.players:type_name -> proto.PlayerDTO
+	18, // [18:18] is the sub-list for method output_type
+	18, // [18:18] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_protocol_proto_init() }
@@ -2604,7 +2677,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[17].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*FrameData); i {
+			switch v := v.(*HostFrameInfos); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2616,7 +2689,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[18].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*FrameMsg_S2C); i {
+			switch v := v.(*FrameData); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2628,7 +2701,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[19].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*ResultMsg_C2S); i {
+			switch v := v.(*FrameMsg_S2C); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2640,7 +2713,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[20].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*SyncFrameMsg_C2S); i {
+			switch v := v.(*ResultMsg_C2S); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2652,7 +2725,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[21].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*SyncFrameMsg_S2C); i {
+			switch v := v.(*SyncFrameMsg_C2S); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2664,7 +2737,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[22].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*ChangeRoomInfoMsg_C2S); i {
+			switch v := v.(*SyncFrameMsg_S2C); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2676,7 +2749,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[23].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*ChangeRoomInfoMsg_S2C); i {
+			switch v := v.(*ChangeRoomInfoMsg_C2S); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2688,7 +2761,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[24].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*GetRoomListMsg_C2S); i {
+			switch v := v.(*ChangeRoomInfoMsg_S2C); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2700,7 +2773,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[25].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*GetRoomListMsg_S2C); i {
+			switch v := v.(*GetRoomListMsg_C2S); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2712,7 +2785,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[26].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*GameSnapShotMsg_C2S); i {
+			switch v := v.(*GetRoomListMsg_S2C); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2724,7 +2797,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[27].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*GameSnapShotMsg_S2C); i {
+			switch v := v.(*GameSnapShotMsg_C2S); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2736,7 +2809,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[28].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*SyncSnapShotMsg_S2C); i {
+			switch v := v.(*GameSnapShotMsg_S2C); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2748,7 +2821,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[29].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*RoomDTO); i {
+			switch v := v.(*SyncSnapShotMsg_S2C); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2760,7 +2833,7 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[30].Exporter = func(v interface{}, i int) interface{} {
-			switch v := v.(*PlayerDTO); i {
+			switch v := v.(*RoomDTO); i {
 			case 0:
 				return &v.state
 			case 1:
@@ -2772,6 +2845,18 @@ func file_protocol_proto_init() {
 			}
 		}
 		file_protocol_proto_msgTypes[31].Exporter = func(v interface{}, i int) interface{} {
+			switch v := v.(*PlayerDTO); i {
+			case 0:
+				return &v.state
+			case 1:
+				return &v.sizeCache
+			case 2:
+				return &v.unknownFields
+			default:
+				return nil
+			}
+		}
+		file_protocol_proto_msgTypes[32].Exporter = func(v interface{}, i int) interface{} {
 			switch v := v.(*SnapShotDTO); i {
 			case 0:
 				return &v.state
@@ -2790,7 +2875,7 @@ func file_protocol_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: file_protocol_proto_rawDesc,
 			NumEnums:      2,
-			NumMessages:   32,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

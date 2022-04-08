@@ -409,6 +409,20 @@ func (r *Room) inputCMD(input *proto2.InputCmdMsg_C2S, playerId uint64) error {
 		lastTime:      time.Now().Unix(),
 		clientFrameId: input.GetClientFrameId(),
 	})
+	if len(input.HostFrames) > 0 {
+		for _, frame := range input.HostFrames {
+			hostPlayer := r.players[frame.PlayerId]
+			if hostPlayer == nil {
+				log.Warnf("player [%d] isn't in this game", hostPlayer)
+				continue
+			}
+			hostPlayer.LastInput = append(hostPlayer.LastInput, &InputCMD{
+				playerId: frame.PlayerId,
+				cmd:      frame.GetCmdList(),
+				lastTime: time.Now().Unix(),
+			})
+		}
+	}
 	return nil
 }
 
