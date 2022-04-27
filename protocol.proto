@@ -40,6 +40,8 @@ enum ProtoSeq {
     GameSnapShot_S2C = 32;
     LostNetWork_S2C = 33;
     SyncSnapShot_S2C = 34;
+    SyncPlayerAttr_C2S = 35;    //状态同步协议
+    SyncPlayerAttr_S2C = 36;
     InnerSessionClosed_C2S = 225;
     END = 255;
 }
@@ -53,6 +55,12 @@ enum ErrorCode {
     ERR_RoomState = 4; //房间状态不正确
     ERR_Token = 5; //Token验证失败
     ERR_RoomExist = 6; //房间已经存在
+}
+
+enum StatePlayerAction{
+    ACTION_MOVE = 0;            //更新位置
+    ACTION_MOTION = 1;          //更新动作(持续动作)
+    ACTION_CHAT = 2;            //聊天
 }
 
 //客户端发来的第一个消息
@@ -72,6 +80,7 @@ message CreateRoomMsg_C2S {
     string name = 1;
     int32 mapType = 2; //玩法类型
     string mapSetting = 3; //地图配置id
+    int32 roomType = 4; //房间类型 0帧同步 1状态同步
 }
 
 message CreateRoomMsg_S2C {
@@ -230,6 +239,18 @@ message SyncSnapShotMsg_S2C{
     string snapInfo = 1;    //快照json
 }
 
+message SyncPlayerAttrMsg_C2S{
+    StatePlayerAction action = 1;
+    string pos = 2;
+    string extra = 3;
+}
+
+message SyncPlayerAttrMsg_S2C{
+    StatePlayerAction action = 1;
+    string pos = 2;
+    string extra = 3;
+}
+
 message RoomDTO {
     string name = 1;
     uint64 id = 2;
@@ -239,6 +260,7 @@ message RoomDTO {
     int32 maxPlayer = 6; //房间容许的最大数量
     int32 mapType = 7; //玩法类型
     string mapSetting = 8; //地图设置
+    int32 roomType = 9;     //是状态同步还是帧同步
 }
 
 message PlayerDTO {
@@ -246,6 +268,9 @@ message PlayerDTO {
     int32 seatIndex = 2;
     int32 process = 3;
     bool isReady = 4;
+    string postion = 5;
+    string rotation = 6;
+    int32 action = 7;
 }
 
 message SnapShotDTO{

@@ -5,6 +5,7 @@ import (
 	"falcon-net/sess"
 	"fmt"
 	"math/rand"
+	"strconv"
 	"sync"
 	"time"
 
@@ -31,6 +32,7 @@ type Room struct {
 	RoomID     uint64
 	MapType    int32
 	MapSetting string
+	RoomType   int32
 	TimeStamp  int64
 	SecretKey  string
 	die        chan struct{}
@@ -43,13 +45,14 @@ type Room struct {
 }
 
 // NewRoom 构造
-func NewRoom(name string, mapType int32, mapSetting string, playerAgent sess.ISession, randomSeed int32) *Room {
+func NewRoom(name string, mapType int32, mapSetting string, roomType int32, playerAgent sess.ISession, randomSeed int32) *Room {
 	rand.Seed(time.Now().UnixNano())
 	r := &Room{
 		Name:       name,
 		RoomID:     rand.Uint64(),
 		MapType:    mapType,
 		MapSetting: mapSetting,
+		RoomType:   roomType,
 		die:        make(chan struct{}),
 		msgQ:       make(chan *GameMsg, InQueueSize),
 		seats:      make(map[int]uint64),
@@ -77,6 +80,31 @@ func (r *Room) CheckHost(id uint64) bool {
 	_, ok := r.hostMap[id]
 	delete(r.hostMap, id)
 	return ok
+}
+
+func (r *Room) updatePlayerStatus(act proto2.StatePlayerAction, pos string, extra string, id uint64) error {
+	r.lock.Lock()
+	defer r.lock.Unlock()
+	player := r.players[id]
+	if player == nil {
+		return fmt.Errorf("player [%d] is not exist in this game", id)
+	}
+	switch act {
+	case proto2.StatePlayerAction_ACTION_MOVE:
+		player.Position = pos
+	case proto2.StatePlayerAction_ACTION_MOTION:
+		i, err := strconv.Atoi(extra)
+		if err == nil {
+			player.CurrAction = int32(i)
+		}
+
+	}
+
+	return nil
+}
+
+func (r *Room) NeedFrameTick() bool {
+	return r.RoomType == 0
 }
 
 func (r *Room) OnMessage(msg *GameMsg) error {
@@ -268,6 +296,18 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 		)
 	case proto2.ProtoSeq_InnerSessionClosed_C2S:
 		r.onSessionClosed(msg.PlayerSession)
+	case proto2.ProtoSeq_SyncPlayerAttr_C2S:
+		c2sMsg := msg.Msg.PbMsg.(*proto2.SyncPlayerAttrMsg_C2S)
+		err := r.updatePlayerStatus(c2sMsg.GetAction(), c2sMsg.GetPos(), c2sMsg.GetExtra(), msg.PlayerSession.PlayerID())
+		if err != nil {
+			log.Error(err)
+			return
+		}
+		r.broadcast(
+			uint8(proto2.ProtoSeq_SyncPlayerAttr_S2C),
+			&proto2.SyncPlayerAttrMsg_S2C{Action: c2sMsg.Action, Pos: c2sMsg.Pos, Extra: c2sMsg.Extra},
+			sess.TCPChannel, 0,
+		)
 	}
 }
 
@@ -528,6 +568,7 @@ func CreateRoomDTO(r *Room) *proto2.RoomDTO {
 	roomDTO.RandomSeed = r.Game.GetRandSeed()
 	roomDTO.MaxPlayer = MaxPlayer
 	roomDTO.Status = int32(r.Game.state)
+	roomDTO.RoomType = r.RoomType
 	for _, player := range r.players {
 		playerDTO := &proto2.PlayerDTO{
 			PlayerId:  player.Id,

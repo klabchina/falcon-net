@@ -130,6 +130,10 @@ func (g *Game) Tick(now int64) bool {
 			log.Warnf("[game(%d)] game over successfully!!", g.id)
 			return true
 		}
+		if !g.room.NeedFrameTick() {
+			return true
+		}
+
 		g.doGaming()
 		return true
 	case Over:

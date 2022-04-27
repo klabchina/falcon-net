@@ -30,7 +30,7 @@ func InitRoomManager() {
 }
 
 // CreateRoom 创建房间
-func (m *RoomManager) CreateRoom(name string, mapType int32, mapSetting string, playerAgent sess.ISession, randomSeed int32) (*Room, error) {
+func (m *RoomManager) CreateRoom(name string, mapType int32, mapSetting string, roomType int32, playerAgent sess.ISession, randomSeed int32) (*Room, error) {
 	m.rw.Lock()
 	defer m.rw.Unlock()
 	id, ok := m.nameDict[name]
@@ -41,7 +41,7 @@ func (m *RoomManager) CreateRoom(name string, mapType int32, mapSetting string, 
 	if ok {
 		return nil, fmt.Errorf("room id[%d] exists", id)
 	}
-	r = NewRoom(name, mapType, mapSetting, playerAgent, randomSeed)
+	r = NewRoom(name, mapType, mapSetting, roomType, playerAgent, randomSeed)
 	m.room[r.RoomID] = r
 	m.nameDict[r.Name] = r.RoomID
 	r.playerJoin(playerAgent)

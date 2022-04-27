@@ -21,6 +21,8 @@ type Player struct {
 	LastInput         []*InputCMD
 	Session           sess.ISession
 	Result            *Result
+	Position          string
+	CurrAction        int32
 }
 
 var PlayerMan *PlayerManager = &PlayerManager{players: make(map[uint64]*Player)}

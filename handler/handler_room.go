@@ -12,7 +12,7 @@ import (
 
 func createRoomHandler(_ uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
 	createRoomMsg := msg.(*proto2.CreateRoomMsg_C2S)
-	r, err := model.RoomMan.CreateRoom(createRoomMsg.Name, createRoomMsg.MapType, createRoomMsg.MapSetting, agent, rand.Int31())
+	r, err := model.RoomMan.CreateRoom(createRoomMsg.Name, createRoomMsg.MapType, createRoomMsg.MapSetting, createRoomMsg.RoomType, agent, rand.Int31())
 	if err != nil {
 		return agent.WriteMsgByReqConn(uint8(proto2.ProtoSeq_CreateRoom_S2C),
 			&proto2.CreateRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_FAIL}, req.Conn)
@@ -76,6 +76,14 @@ func doResult(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession
 }
 
 func saveSnapShot(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
+	if msg == nil {
+		return errors.New("result c2s must be not nil")
+	}
+	roomId := agent.GetAttribute(sess.AttrRoomId).(uint64)
+	return model.RoomMan.RouteRoomMsg("", roomId, msgId, msg, agent)
+}
+
+func syncPlayerAttr(msgId uint8, msg proto.Message, req *sess.Req, agent sess.ISession) error {
 	if msg == nil {
 		return errors.New("result c2s must be not nil")
 	}

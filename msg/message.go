@@ -76,6 +76,10 @@ func InitMessageCoder() {
 	coder.registerDecoding((uint8)(proto2.ProtoSeq_GameSnapShot_C2S), (*proto2.GameSnapShotMsg_C2S)(nil))
 	coder.registerEncoding((*proto2.GameSnapShotMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_GameSnapShot_S2C))
 
+	// sync player attr
+	coder.registerDecoding((uint8)(proto2.ProtoSeq_SyncPlayerAttr_C2S), (*proto2.SyncPlayerAttrMsg_C2S)(nil))
+	coder.registerEncoding((*proto2.SyncPlayerAttrMsg_S2C)(nil), (uint8)(proto2.ProtoSeq_SyncPlayerAttr_S2C))
+
 	MsgCoder = coder
 }
 

@@ -42,4 +42,5 @@ func InitHandlers() {
 	registerHandler(uint8(proto2.ProtoSeq_SyncFrame_C2S), syncFrames)
 	registerHandler(uint8(proto2.ProtoSeq_Result_C2S), doResult)
 	registerHandler(uint8(proto2.ProtoSeq_GameSnapShot_C2S), saveSnapShot)
+	registerHandler(uint8(proto2.ProtoSeq_SyncPlayerAttr_C2S), syncPlayerAttr)
 }
