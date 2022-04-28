@@ -22,6 +22,7 @@ type Player struct {
 	Session           sess.ISession
 	Result            *Result
 	Position          string
+	Rotation          string
 	CurrAction        int32
 }
 

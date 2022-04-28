@@ -242,7 +242,8 @@ message SyncSnapShotMsg_S2C{
 message SyncPlayerAttrMsg_C2S{
     StatePlayerAction action = 1;
     string pos = 2;
-    string extra = 3;
+    string rot = 3;
+    string extra = 4;
 }
 
 message SyncPlayerAttrMsg_S2C{

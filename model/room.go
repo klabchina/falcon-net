@@ -82,16 +82,17 @@ func (r *Room) CheckHost(id uint64) bool {
 	return ok
 }
 
-func (r *Room) updatePlayerStatus(act proto2.StatePlayerAction, pos string, extra string, id uint64) error {
+func (r *Room) updatePlayerStatus(act proto2.StatePlayerAction, pos string, extra string, id uint64) (*Player, error) {
 	r.lock.Lock()
 	defer r.lock.Unlock()
 	player := r.players[id]
 	if player == nil {
-		return fmt.Errorf("player [%d] is not exist in this game", id)
+		return player, fmt.Errorf("player [%d] is not exist in this game", id)
 	}
 	switch act {
 	case proto2.StatePlayerAction_ACTION_MOVE:
 		player.Position = pos
+		player.CurrAction = 0
 	case proto2.StatePlayerAction_ACTION_MOTION:
 		i, err := strconv.Atoi(extra)
 		if err == nil {
@@ -100,7 +101,7 @@ func (r *Room) updatePlayerStatus(act proto2.StatePlayerAction, pos string, extr
 
 	}
 
-	return nil
+	return player, nil
 }
 
 func (r *Room) NeedFrameTick() bool {
@@ -187,7 +188,11 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 			player := r.getPlayerBySeat(seat)
 			playerDTO := &proto2.PlayerDTO{PlayerId: player.Id,
 				Process:   player.LoadingProgress,
-				SeatIndex: int32(player.Idx), IsReady: player.IsReady}
+				SeatIndex: int32(player.Idx), IsReady: player.IsReady,
+				Postion:  player.Position,
+				Rotation: player.Rotation,
+				Action:   player.CurrAction,
+			}
 			r.broadcast(
 				uint8(proto2.ProtoSeq_OnJoinRoom_S2C),
 				&proto2.OnJoinRoomMsg_S2C{ErrorCode: proto2.ErrorCode_ERR_Ok, Player: playerDTO},
@@ -298,7 +303,7 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 		r.onSessionClosed(msg.PlayerSession)
 	case proto2.ProtoSeq_SyncPlayerAttr_C2S:
 		c2sMsg := msg.Msg.PbMsg.(*proto2.SyncPlayerAttrMsg_C2S)
-		err := r.updatePlayerStatus(c2sMsg.GetAction(), c2sMsg.GetPos(), c2sMsg.GetExtra(), msg.PlayerSession.PlayerID())
+		player, err := r.updatePlayerStatus(c2sMsg.GetAction(), c2sMsg.GetPos(), c2sMsg.GetExtra(), msg.PlayerSession.PlayerID())
 		if err != nil {
 			log.Error(err)
 			return
@@ -306,7 +311,7 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 		r.broadcast(
 			uint8(proto2.ProtoSeq_SyncPlayerAttr_S2C),
 			&proto2.SyncPlayerAttrMsg_S2C{Action: c2sMsg.Action, Pos: c2sMsg.Pos, Extra: c2sMsg.Extra},
-			sess.TCPChannel, 0,
+			sess.TCPChannel, player.Id,
 		)
 	}
 }
@@ -575,6 +580,9 @@ func CreateRoomDTO(r *Room) *proto2.RoomDTO {
 			Process:   player.LoadingProgress,
 			SeatIndex: int32(player.Idx),
 			IsReady:   player.IsReady,
+			Postion:   player.Position,
+			Rotation:  player.Rotation,
+			Action:    player.CurrAction,
 		}
 		roomDTO.Players = append(roomDTO.Players, playerDTO)
 	}
