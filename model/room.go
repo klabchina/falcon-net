@@ -310,7 +310,7 @@ func (r *Room) ProcessMsg(msg *GameMsg) {
 		}
 		r.broadcast(
 			uint8(proto2.ProtoSeq_SyncPlayerAttr_S2C),
-			&proto2.SyncPlayerAttrMsg_S2C{Action: c2sMsg.Action, Pos: c2sMsg.Pos, Extra: c2sMsg.Extra},
+			&proto2.SyncPlayerAttrMsg_S2C{Action: c2sMsg.Action, Pos: c2sMsg.Pos, Extra: c2sMsg.Extra, PlayerId: player.Id, SeatIndex: int32(player.Idx)},
 			sess.TCPChannel, player.Id,
 		)
 	}

@@ -247,9 +247,11 @@ message SyncPlayerAttrMsg_C2S{
 }
 
 message SyncPlayerAttrMsg_S2C{
-    StatePlayerAction action = 1;
-    string pos = 2;
-    string extra = 3;
+    uint64 playerId = 1;
+    int32 seatIndex = 2; 
+    StatePlayerAction action = 3;
+    string pos = 4;
+    string extra = 5;
 }
 
 message RoomDTO {
