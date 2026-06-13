@@ -13,7 +13,7 @@ require (
 	github.com/urfave/cli/v2 v2.3.0
 	github.com/xtaci/kcp-go v5.4.20+incompatible
 	golang.org/x/net v0.55.0
-	google.golang.org/protobuf v1.26.0
+	google.golang.org/protobuf v1.35.1
 )
 
 require (
